@@ -221,6 +221,12 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 .btn.copy.done .l2{opacity:1;transform:none;filter:none}
 .btn.copy.done{animation:pulse 450ms var(--ease-out)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+/* burst particles: colors derive from theme tokens, so theme changes carry over */
+:root{--burst-1:var(--accent);--burst-2:var(--ok);--burst-3:var(--upd);--burst-4:color-mix(in srgb,var(--accent) 55%,#fff);--burst-5:color-mix(in srgb,var(--ok) 55%,#fff);--burst-6:color-mix(in srgb,var(--upd) 55%,#fff)}
+.fx{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:6}
+.fx i{position:absolute;left:0;top:0;border-radius:50%;margin:-3px 0 0 -3px;width:6px;height:6px;will-change:transform,opacity}
+.fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--ok);will-change:transform,opacity}
+@media (prefers-reduced-motion:reduce){.fx{display:none}}
 @media (prefers-reduced-motion:reduce){
   .sk i{animation:none}
   .grid.enter .card,.state,.btn.copy.done{animation:none}
@@ -271,7 +277,7 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
   <div class="row countrow">
     <span class="count" id="count" aria-live="polite">Loading modules…</span>
     <button type="button" class="iconbtn" id="refresh" aria-label="Refresh list" title="Refresh list">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
     </button>
     <button type="button" class="linkbtn" id="clear" hidden>Clear filters</button>
   </div>
@@ -603,6 +609,21 @@ function placeholder(name) {
   return d;
 }
 
+function burst(btn){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches||!btn.animate) return;
+  const fx=document.createElement("span"); fx.className="fx"; fx.setAttribute("aria-hidden","true");
+  const ring=document.createElement("b"); fx.append(ring);
+  const N=12, ease="cubic-bezier(.23,1,.32,1)";
+  ring.animate([{transform:"scale(.2)",opacity:.9},{transform:"scale(1.5)",opacity:0}],{duration:520,easing:ease,fill:"forwards"});
+  for(let k=0;k<N;k++){
+    const d=document.createElement("i"), a=(k/N)*Math.PI*2+(Math.random()-.5)*.35, r=46+Math.random()*28, sz=5+Math.random()*3;
+    d.style.background="var(--burst-"+(k%6+1)+")"; d.style.width=d.style.height=sz+"px"; d.style.margin=(-sz/2)+"px 0 0 "+(-sz/2)+"px";
+    fx.append(d);
+    d.animate([{transform:"translate(0,0) scale(.3)",opacity:1},{transform:"translate("+Math.cos(a)*r*.7+"px,"+Math.sin(a)*r*.7+"px) scale(1)",opacity:1,offset:.45},
+      {transform:"translate("+Math.cos(a)*r+"px,"+Math.sin(a)*r+"px) scale(.2)",opacity:0}],{duration:620+Math.random()*120,easing:ease,fill:"forwards"});
+  }
+  btn.append(fx); setTimeout(()=>fx.remove(),900);
+}
 function card(m) {
   const c = el("article", "card");
   const top = el("div", "top");
@@ -654,6 +675,7 @@ function card(m) {
     try { await navigator.clipboard.writeText(m.manifestUrl); }
     catch (e) { window.prompt("Module link:", m.manifestUrl); return; }
     toast("Module link copied");
+        burst(copy);
     copy.classList.add("done"); l1.setAttribute("aria-hidden", "true"); l2.removeAttribute("aria-hidden");
     setTimeout(() => { copy.classList.remove("done"); l2.setAttribute("aria-hidden", "true"); l1.removeAttribute("aria-hidden"); }, 1600);
   });
