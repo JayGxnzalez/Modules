@@ -68,7 +68,19 @@ select{padding:.6rem .7rem;border-radius:9px;border:1px solid var(--line);backgr
 .sortbtn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .sortbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .sortbtn select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;border:0;padding:0;outline:none}
-.sortbtn.active::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.sortbtn{font:inherit;padding:0;-webkit-tap-highlight-color:transparent}
+.sortbtn[aria-expanded=true]{border-color:var(--accent);color:var(--accent-ink)}
+.fbadge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--accent);color:var(--on-accent);font-size:.7rem;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.fbadge[hidden]{display:none}
+.toprow{position:relative}
+.fpanel{position:absolute;z-index:8;top:calc(100% + .5rem);right:0;width:min(24rem,100%);max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:.9rem;
+  padding:1rem;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 86%,transparent);
+  -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 12px 36px rgba(0,0,0,.28);
+  transform-origin:100% 0;opacity:0;transform:scale(.96) translateY(-4px);visibility:hidden;
+  transition:opacity var(--t-out) var(--ease-out),transform var(--t-out) var(--ease-out),visibility 0s linear var(--t-out)}
+.fpanel.open{opacity:1;transform:none;visibility:visible;transition:opacity var(--t-in) var(--ease-out),transform var(--t-in) var(--ease-out),visibility 0s}
+.fpanel .row{gap:.45rem}
+.fpanel .label{flex-basis:100%;margin:0 0 .1rem;font-size:.78rem;letter-spacing:.02em}
 .search svg{position:absolute;top:50%;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .s-ico{left:.8rem;transform:translateY(-50%);color:var(--faint)}
 input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
@@ -93,7 +105,14 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:.9rem;margin-top:1rem}
 .card{background:color-mix(in srgb,var(--card) 74%,transparent);border:0;border-radius:12px;padding:calc(1rem + 1px);display:flex;flex-direction:column;
   gap:.6rem;box-shadow:0 0 0 1px var(--ring),inset 0 1px 0 rgba(255,255,255,.07),var(--shadow);min-width:0}
+.card{position:relative}
 .top{display:flex;gap:.8rem;align-items:center;min-width:0}
+.card:not(.compact) .icon{width:4.75rem;height:4.75rem;border-radius:16px}
+.card:not(.compact) .icon.ph{font-size:1.7rem}
+.top .badges{margin-top:.4rem}
+.pinstar{position:absolute;top:.65rem;right:.65rem;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent-bg);color:var(--accent-ink)}
+.pinstar svg{width:14px;height:14px;fill:currentColor;stroke:none}
+.card.has-pin .name{padding-right:1.7rem}
 .icon{width:48px;height:48px;border-radius:11px;flex:none;object-fit:cover;background:var(--chip);border:1px solid var(--line)}
 .icon.ph{display:grid;place-items:center;font-weight:700;color:var(--dim)}
 .name{font-weight:700;font-size:1.18rem;letter-spacing:-.01em;line-height:1.25;margin:0 0 .35rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -136,7 +155,8 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 @media (prefers-reduced-motion:reduce){.visits img{transition:none}}
 /* ── card hover (pointer devices only) ── */
 @media (hover:hover){
-  .btn:hover,.sortbtn:hover,.theme-toggle:hover{border-color:var(--accent)}
+  .btn:hover,.sortbtn:hover{border-color:var(--accent)}
+  .theme-toggle:hover{color:var(--fg);background:color-mix(in srgb,var(--card) 60%,transparent)}
   .btn.mini:hover{background:color-mix(in srgb,var(--accent) 24%,color-mix(in srgb,var(--card) 60%,transparent))}
   .linkbtn:hover{text-decoration:underline}
   .card{transition:transform var(--t-in) var(--ease-out),box-shadow var(--t-in) var(--ease-out)}
@@ -180,11 +200,11 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 header{position:relative}
 header h1{padding-right:3.2rem}
 .theme-toggle{position:absolute;top:0;right:0;width:2.5rem;height:2.5rem;display:grid;place-items:center;padding:0;cursor:pointer;
-  border-radius:999px;border:1px solid var(--line);color:var(--fg);
-  background:color-mix(in srgb,var(--card) 60%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-  transition:transform 150ms var(--ease-out),border-color 150ms var(--ease-out)}
+  border-radius:999px;border:1px solid transparent;color:var(--dim);
+  background:color-mix(in srgb,var(--card) 28%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  transition:transform 150ms var(--ease-out),color 150ms var(--ease-out),background-color 150ms var(--ease-out)}
 .theme-toggle:active{transform:scale(.97)}
-.theme-toggle svg{grid-area:1/1;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+.theme-toggle svg{grid-area:1/1;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
   transition:opacity var(--t-in) var(--ease-out),transform var(--t-in) var(--ease-out),filter var(--t-in) var(--ease-out)}
 .theme-toggle .moon,:root[data-theme=dark] .theme-toggle .sun{opacity:0;transform:scale(.6);filter:blur(4px)}
 :root[data-theme=dark] .theme-toggle .moon{opacity:1;transform:none;filter:none}
@@ -255,6 +275,7 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 .fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--ok);will-change:transform,opacity}
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 @media (prefers-reduced-motion:reduce){
+  .fpanel,.fpanel.open{transition:none}
   .rec-body,.rec-toggle,.rec-toggle svg,.dots i{transition:none}
   .sk i{animation:none}
   .grid.enter .card,.state,.btn.copy.done{animation:none}
@@ -302,17 +323,17 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
       <input type="search" id="q" placeholder="Search modules" aria-label="Search modules" autocomplete="off">
       <button type="button" class="s-clear" id="qclear" aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <label class="sortbtn" id="sortbtn" title="Sort">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg>
-      <select id="sort" aria-label="Sort">
-        <option value="name">Name (A → Z)</option>
-        <option value="lang">Language</option>
-        <option value="version">Newest version</option>
-      </select>
-    </label>
+    <button type="button" class="sortbtn" id="filterbtn" title="Sort and filter" aria-label="Sort and filter" aria-haspopup="true" aria-expanded="false" aria-controls="fpanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
+      <span class="fbadge" id="fbadge" hidden></span>
+    </button>
+    <div class="fpanel" id="fpanel" inert>
+      <input type="hidden" id="sort" value="name">
+      <div class="row" id="sorts" aria-label="Sort by"><span class="label">Sort</span></div>
+      <div class="row" id="cats" aria-label="Categories"><span class="label">Type</span></div>
+      <div class="row" id="langs" aria-label="Languages"><span class="label">Language</span></div>
+    </div>
   </div>
-  <div class="row" id="cats" aria-label="Categories"><span class="label">Type</span></div>
-  <div class="row" id="langs" aria-label="Languages"><span class="label">Language</span></div>
   <div class="row countrow">
     <span class="count" id="count" aria-live="polite">Loading modules…</span>
     <button type="button" class="iconbtn" id="refresh" aria-label="Refresh list" title="Refresh list">
@@ -355,6 +376,7 @@ const REPOS = [
 const PINNED = [
   "Anikoto",
   "Animepahe",
+  "Re:ANIME",
   "PenguPlay/PenguPlay.json",
   "WeebCentral",
   "MangaDot/mangadot.json",
@@ -768,12 +790,15 @@ function card(m, compact = false) {
   const vers = m.group
     ? (m.variants[0].m.version === m.variants[1].m.version ? ["v" + m.version] : m.variants.map(v => v.label + " v" + v.m.version))
     : ["v" + m.version];
-  for (const x of [...vers, m.site].filter(Boolean)) meta.append(el("span", "badge", x));
+  for (const x of vers) meta.append(el("span", "badge", x));
   t.append(meta);
   top.append(t); c.append(top);
 
   const badges = el("div", "badges");
-  if (m.pin) { const st = el("span", "badge pin"); st.innerHTML = ICON_STAR; st.title = "Recommended"; st.setAttribute("aria-label", "Recommended"); badges.append(st); }
+  if (m.pin) {
+    const st = el("span", "pinstar"); st.innerHTML = ICON_STAR; st.title = "Recommended"; st.setAttribute("aria-label", "Recommended");
+    c.append(st); c.classList.add("has-pin");
+  }
   if (m.badge) badges.append(el("span", "badge " + (m.badge === "new" ? "new" : "upd"), m.badge === "new" ? "New" : "Updated"));
   for (const k of m.cats) {
     const cat = CATS.find(x => x.key === k);
@@ -781,7 +806,8 @@ function card(m, compact = false) {
   }
   if (m.variant) badges.append(el("span", "badge", m.variant));
   if (m.language) badges.append(el("span", "badge", m.language));
-  c.append(badges);
+  if (m.site) badges.append(el("span", "badge", m.site));
+  if (compact) c.append(badges); else t.append(badges);
 
   if (m.changelog && !compact) {
     c.append(el("p", "changelog", m.changelog));
@@ -894,6 +920,8 @@ function syncControls() {
   const has = $("#q").value.length > 0;
   $("#search").classList.toggle("has-value", has);
   $("#clear").hidden = !(has || state.cats.size || state.langs.size);
+  const n = state.cats.size + state.langs.size + ($("#sort").value !== "name" ? 1 : 0);
+  $("#fbadge").textContent = n; $("#fbadge").hidden = !n;
 }
 $("#q").addEventListener("input", () => render(false));
 $("#qclear").addEventListener("click", () => { $("#q").value = ""; $("#q").focus(); render(false); });
@@ -934,10 +962,26 @@ addEventListener("scroll", () => {
 totop.addEventListener("click", () => {
   scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
-$("#sort").addEventListener("change", () => {
-  $("#sortbtn").classList.toggle("active", $("#sort").value !== "name");
-  render();
-});
+/* sort + filter dropdown */
+const SORTS = [["name", "Name (A–Z)"], ["lang", "Language"], ["version", "Newest version"]];
+(function () {
+  const row = $("#sorts");
+  for (const [k, label] of SORTS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = label; b.setAttribute("aria-pressed", String(k === $("#sort").value));
+    b.addEventListener("click", () => {
+      $("#sort").value = k;
+      row.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      render();
+    });
+    row.append(b);
+  }
+  const btn = $("#filterbtn"), panel = $("#fpanel");
+  const setOpen = on => { panel.classList.toggle("open", on); panel.inert = !on; btn.setAttribute("aria-expanded", String(on)); };
+  btn.addEventListener("click", () => setOpen(!panel.classList.contains("open")));
+  document.addEventListener("pointerdown", e => { if (panel.classList.contains("open") && !panel.contains(e.target) && !btn.contains(e.target)) setOpen(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && panel.classList.contains("open")) { setOpen(false); btn.focus(); } });
+})();
 load();
 </script>
 </body>
