@@ -105,6 +105,13 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .card.open .changelog{display:block}
 .more{background:none;border:none;color:var(--accent-ink);font:inherit;font-size:.82rem;padding:0;cursor:pointer;align-self:flex-start}
 .actions{display:flex;gap:0;margin-top:auto;padding-top:.3rem}
+.actions.two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.actions.two.stack{grid-template-columns:1fr}
+.seg{display:flex;min-width:0}
+.actions.two .btn.copy{padding:.6rem .3rem;font-size:.85rem}
+.actions.two .btn.copy .l{gap:.3rem;white-space:nowrap}
+.actions.two .btn.copy svg{width:16px;height:16px}
+.actions.two .btn.mini{width:2.6rem}
 .btn{padding:.42rem .75rem;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);
   font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none}
 .btn.primary{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 78%,#fff),var(--accent));border-color:transparent;color:var(--on-accent);font-weight:600}
@@ -147,6 +154,7 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 .totop.show:active{transform:scale(.95)}
 .totop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* ── badges ── */
+.badge.pin{background:var(--accent);color:var(--on-accent);font-weight:600}
 .badge.new{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);font-weight:600}
 .badge.upd{background:var(--upd-bg);color:var(--upd);font-weight:600}
 /* ── theme toggle ── */
@@ -310,6 +318,16 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
    Each module = a manifest .json sitting next to its .js file. */
 const REPOS = [
   { owner: "JayGxnzalez", repo: "Modules" },
+];
+/* Recommended modules: pinned to the top (in this order) with a "Recommended" badge.
+   List each one by its display name (the sourceName in its manifest) or its manifest path. Leave empty for none. */
+const PINNED = [
+  "Anikoto",
+  "Animepahe",
+  "PenguPlay/PenguPlay.json",
+  "WeebCentral",
+  "MangaDot/mangadot.json",
+  "MangaBall/mangaball.json",
 ];
 const CACHE_MINUTES = 5; // GitHub keeps its own copy of files ~5 min, so a longer window adds little. API limit: 60 calls/hour per visitor
 
@@ -491,19 +509,74 @@ function buildFilters() {
 
 function toggle(set, key) { if (set.has(key)) set.delete(key); else set.add(key); }
 
+/* Two variants of one source become one card with two copy buttons:
+   SUB + DUB ("Anikoto SUB" / "Anikoto DUB"; an unlabeled sibling next to a DUB counts as the SUB one),
+   or a Shirox + Kanzen pair (told apart by "shirox" / "kanzen" in the manifest file name).
+   Anything else stays a single card. */
+const VAR_RE = /\s*\((sub|dub)\)\s*$|\s+(sub|dub)\s*$/i;
+const APP_RE = /(shirox|kanzen)/i;
+const TITLE = { SUB: "SUB", DUB: "DUB", SHIROX: "Shirox", KANZEN: "Kanzen" };
+function groupModules(mods) {
+  const fam = new Map();
+  for (const m of mods) {
+    const t = m.name.match(VAR_RE), a = (m.path || "").split("/").pop().match(APP_RE);
+    const base = m.name.replace(VAR_RE, "").trim();
+    const key = m.repo + "|" + base.toLowerCase();
+    if (!fam.has(key)) fam.set(key, []);
+    fam.get(key).push({ m, tag: t ? (t[1] || t[2]).toUpperCase() : a ? a[1].toUpperCase() : "", base });
+  }
+  const out = [], done = new Set();
+  for (const m of mods) {
+    if (done.has(m)) continue;
+    const arr = fam.get(m.repo + "|" + m.name.replace(VAR_RE, "").trim().toLowerCase());
+    let pair = null, stack = false;
+    if (arr.length === 2) {
+      const f = t => arr.find(x => x.tag === t);
+      const dub = f("DUB"), sh = f("SHIROX"), kz = f("KANZEN");
+      if (dub && arr.find(x => x !== dub && (x.tag === "SUB" || x.tag === ""))) pair = [arr.find(x => x !== dub), dub];
+      else if (sh && kz) { pair = [sh, kz]; stack = true; }
+    }
+    if (!pair) { out.push(m); done.add(m); continue; }
+    const [x, y] = pair;
+    pair.forEach(v => done.add(v.m));
+    const tagOf = (v, i) => v.tag && v.tag !== "" ? v.tag : "SUB";
+    const newer = versionKey(y.m.version).localeCompare(versionKey(x.m.version)) > 0 ? y.m : x.m;
+    out.push(Object.assign({}, newer, {
+      name: x.base, group: true, stack, members: [x.m, y.m],
+      variants: pair.map(v => ({ label: TITLE[tagOf(v)], m: v.m })),
+      icon: x.m.icon || y.m.icon, site: x.m.site || y.m.site, language: x.m.language || y.m.language,
+      cats: [...new Set([...x.m.cats, ...y.m.cats])], author: x.m.author || y.m.author,
+      badge: x.m.badge === "new" || y.m.badge === "new" ? "new" : (x.m.badge || y.m.badge || ""),
+      variant: ""
+    }));
+  }
+  return out;
+}
+
 function visible() {
   const q = $("#q").value.trim().toLowerCase();
-  const list = state.modules.filter(m => {
+  const match = m => {
     if (state.cats.size && !m.cats.some(c => state.cats.has(c))) return false;
     if (state.langs.size && !state.langs.has(m.language)) return false;
     if (!q) return true;
     return [m.name, m.site, m.type, m.language, m.author, m.changelog, m.repo, m.path].join(" ").toLowerCase().includes(q);
-  });
+  };
+  const list = groupModules(state.modules).filter(g => (g.members || [g]).some(match));
   const sort = $("#sort").value;
   const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
-  list.sort(sort === "lang" ? (a, b) => a.language.localeCompare(b.language) || byName(a, b)
+  const pinIdx = g => {
+    let best = 1e9;
+    for (const m of (g.members || [g])) for (const n of [m.name, m.path || "", g.name]) {
+      const i = PINNED.findIndex(x => x.toLowerCase() === n.toLowerCase());
+      if (i >= 0 && i < best) best = i;
+    }
+    return best;
+  };
+  for (const g of list) g.pin = pinIdx(g) < 1e9;
+  const base = sort === "lang" ? (a, b) => a.language.localeCompare(b.language) || byName(a, b)
     : sort === "version" ? (a, b) => versionKey(b.version).localeCompare(versionKey(a.version)) || byName(a, b)
-    : byName);
+    : byName;
+  list.sort((a, b) => pinIdx(a) - pinIdx(b) || base(a, b));
   return list;
 }
 
@@ -624,6 +697,28 @@ function burst(btn){
   }
   btn.append(fx); setTimeout(()=>fx.remove(),900);
 }
+function copyPair(label, toastText, url, miniTitle) {
+  const copy = el("button", "btn primary copy");
+  copy.type = "button";
+  const l1 = el("span", "l l1"), l2 = el("span", "l l2");
+  l1.innerHTML = ICON_LINK + "<span>" + label + "</span>";
+  l2.innerHTML = ICON_CHECK + "<span>Copied</span>";
+  l2.setAttribute("aria-hidden", "true");
+  copy.append(l1, l2);
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(url); }
+    catch (e) { window.prompt("Module link:", url); return; }
+    toast(toastText);
+    burst(copy);
+    copy.classList.add("done"); l1.setAttribute("aria-hidden", "true"); l2.removeAttribute("aria-hidden");
+    setTimeout(() => { copy.classList.remove("done"); l2.setAttribute("aria-hidden", "true"); l1.removeAttribute("aria-hidden"); }, 1600);
+  });
+  const mini = el("a", "btn mini");
+  mini.innerHTML = ICON_CODE;
+  mini.href = url; mini.target = "_blank"; mini.rel = "noopener";
+  mini.title = miniTitle; mini.setAttribute("aria-label", miniTitle);
+  return [copy, mini];
+}
 function card(m) {
   const c = el("article", "card");
   const top = el("div", "top");
@@ -635,16 +730,21 @@ function card(m) {
   const t = el("div"); t.style.minWidth = "0";
   t.append(el("h2", "name", m.name));
   const meta = el("div", "meta");
-  for (const x of ["v" + m.version, m.language, m.site].filter(Boolean)) meta.append(el("span", "badge", x));
+  const vers = m.group
+    ? (m.variants[0].m.version === m.variants[1].m.version ? ["v" + m.version] : m.variants.map(v => v.label + " v" + v.m.version))
+    : ["v" + m.version];
+  for (const x of [...vers, m.language, m.site].filter(Boolean)) meta.append(el("span", "badge", x));
   t.append(meta);
   top.append(t); c.append(top);
 
   const badges = el("div", "badges");
+  if (m.pin) badges.append(el("span", "badge pin", "★ Recommended"));
   if (m.badge) badges.append(el("span", "badge " + (m.badge === "new" ? "new" : "upd"), m.badge === "new" ? "New" : "Updated"));
   for (const k of m.cats) {
     const cat = CATS.find(x => x.key === k);
     badges.append(el("span", "badge cat", cat ? cat.label : "Other"));
   }
+  if (m.group) badges.append(el("span", "badge", m.variants.map(v => v.label).join(" · ")));
   if (m.variant) badges.append(el("span", "badge", m.variant));
   if (m.author) badges.append(el("span", "badge", m.author));
   c.append(badges);
@@ -665,27 +765,12 @@ function card(m) {
     }
   }
 
-  const actions = el("div", "actions");
-  const copy = el("button", "btn primary copy");
-  copy.type = "button";
-  const l1 = el("span", "l l1"), l2 = el("span", "l l2");
-  l1.innerHTML = ICON_LINK + "<span>Copy link</span>";
-  l2.innerHTML = ICON_CHECK + "<span>Copied</span>";
-  l2.setAttribute("aria-hidden", "true");
-  copy.append(l1, l2);
-  copy.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(m.manifestUrl); }
-    catch (e) { window.prompt("Module link:", m.manifestUrl); return; }
-    toast("Module link copied");
-        burst(copy);
-    copy.classList.add("done"); l1.setAttribute("aria-hidden", "true"); l2.removeAttribute("aria-hidden");
-    setTimeout(() => { copy.classList.remove("done"); l2.setAttribute("aria-hidden", "true"); l1.removeAttribute("aria-hidden"); }, 1600);
-  });
-  const mini = el("a", "btn mini");
-  mini.innerHTML = ICON_CODE;
-  mini.href = m.manifestUrl; mini.target = "_blank"; mini.rel = "noopener";
-  mini.title = "Open manifest"; mini.setAttribute("aria-label", "Open manifest");
-  actions.append(copy, mini);
+  const actions = el("div", m.group ? "actions two" + (m.stack ? " stack" : "") : "actions");
+  if (m.group) for (const v of m.variants) {
+    const seg = el("div", "seg");
+    seg.append(...copyPair(m.stack ? "Copy for " + v.label : "Copy " + v.label, v.label + " link copied", v.m.manifestUrl, "Open " + v.label + " manifest"));
+    actions.append(seg);
+  } else actions.append(...copyPair("Copy link", "Module link copied", m.manifestUrl, "Open manifest"));
   c.append(actions);
   return c;
 }
@@ -700,9 +785,8 @@ function render(animate = true) {
     return c;
   }));
   grid.setAttribute("aria-busy", "false");
-  setCount(list.length === state.modules.length
-    ? modLabel(state.modules.length)
-    : list.length + " of " + modLabel(state.modules.length));
+  const total = groupModules(state.modules).length;
+  setCount(list.length === total ? modLabel(total) : list.length + " of " + modLabel(total));
   syncControls();
   const empty = $("#state");
   empty.hidden = list.length > 0;
