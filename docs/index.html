@@ -106,7 +106,6 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .more{background:none;border:none;color:var(--accent-ink);font:inherit;font-size:.82rem;padding:0;cursor:pointer;align-self:flex-start}
 .actions{display:flex;gap:0;margin-top:auto;padding-top:.3rem}
 .actions.two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
-.actions.two.stack{grid-template-columns:1fr}
 .seg{display:flex;min-width:0}
 .actions.two .btn.copy{padding:.6rem .3rem;font-size:.85rem}
 .actions.two .btn.copy .l{gap:.3rem;white-space:nowrap}
@@ -154,7 +153,27 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 .totop.show:active{transform:scale(.95)}
 .totop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 /* ── badges ── */
-.badge.pin{background:var(--accent);color:var(--on-accent);font-weight:600}
+.badge.pin{display:inline-flex;align-items:center;padding:.12rem .4rem;background:var(--accent-bg);color:var(--accent-ink)}
+.badge.pin svg{width:12px;height:12px;fill:currentColor;stroke:none}
+/* recommended carousel */
+.rec{margin-top:1.4rem}
+.rec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem}
+.rec-head h2{margin:0;font-size:1.02rem;font-weight:650;display:flex;align-items:center;gap:.5rem}
+.rec-head h2 svg{width:16px;height:16px;fill:var(--accent)}
+.rec-toggle{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--dim);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--t-in) var(--ease-out),background-color var(--t-in) var(--ease-out)}
+.rec-toggle:active{transform:scale(.92)}
+.rec-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg);transition:transform var(--t-in) var(--ease-out)}
+.rec.collapsed .rec-toggle svg{transform:none}
+.rec-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--t-in) var(--ease-out),opacity var(--t-in) var(--ease-out)}
+.rec-body>div{overflow:hidden;min-height:0}
+.rec.collapsed .rec-body{grid-template-rows:0fr;opacity:0}
+.rec-track{display:flex;gap:.7rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:.2rem 0 .3rem}
+.rec-track::-webkit-scrollbar{display:none}
+.rec-track .card{flex:0 0 min(18rem,84%);scroll-snap-align:start;min-width:0}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:.6rem}
+.dots i{width:6px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--fg) 25%,transparent);transition:width var(--t-in) var(--ease-out),background-color var(--t-in) var(--ease-out)}
+.dots i.on{width:20px;background:var(--accent)}
+@media (hover:hover){.rec-toggle:hover{background:var(--chip)}}
 .badge.new{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);font-weight:600}
 .badge.upd{background:var(--upd-bg);color:var(--upd);font-weight:600}
 /* ── theme toggle ── */
@@ -231,11 +250,12 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
 /* burst particles: colors derive from theme tokens, so theme changes carry over */
 :root{--burst-1:var(--accent);--burst-2:var(--ok);--burst-3:var(--upd);--burst-4:color-mix(in srgb,var(--accent) 55%,#fff);--burst-5:color-mix(in srgb,var(--ok) 55%,#fff);--burst-6:color-mix(in srgb,var(--upd) 55%,#fff)}
-.fx{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:6}
+.fx{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:30}
 .fx i{position:absolute;left:0;top:0;border-radius:50%;margin:-3px 0 0 -3px;width:6px;height:6px;will-change:transform,opacity}
 .fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--ok);will-change:transform,opacity}
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 @media (prefers-reduced-motion:reduce){
+  .rec-body,.rec-toggle,.rec-toggle svg,.dots i{transition:none}
   .sk i{animation:none}
   .grid.enter .card,.state,.btn.copy.done{animation:none}
   .btn,.chip,.more,.btn.copy .l,.toast,.toast.show,.theme-toggle,.theme-toggle svg,.card,.totop,.totop.show,.s-clear{transition:none}
@@ -263,6 +283,17 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
   <div class="how"><b>Add a module:</b> tap <b>Copy link</b>, then paste it into the app
   (Settings → Modules → Add).</div>
 </header>
+
+<section class="rec" id="rec" aria-label="Recommended modules" hidden>
+  <div class="rec-head">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>Recommended</h2>
+    <button type="button" class="rec-toggle" id="recToggle" aria-expanded="true" aria-controls="recBody" aria-label="Collapse recommended"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
+  <div class="rec-body" id="recBody"><div>
+    <div class="rec-track" id="recTrack"></div>
+    <div class="dots" id="recDots" aria-hidden="true"></div>
+  </div></div>
+</section>
 
 <div class="tools" role="search">
   <div class="row toprow">
@@ -553,6 +584,15 @@ function groupModules(mods) {
   return out;
 }
 
+function pinIndex(g) {
+  let best = 1e9;
+  for (const m of (g.members || [g])) for (const n of [m.name, m.path || "", g.name]) {
+    const i = PINNED.findIndex(x => x.toLowerCase() === n.toLowerCase());
+    if (i >= 0 && i < best) best = i;
+  }
+  return best;
+}
+
 function visible() {
   const q = $("#q").value.trim().toLowerCase();
   const match = m => {
@@ -564,22 +604,15 @@ function visible() {
   const list = groupModules(state.modules).filter(g => (g.members || [g]).some(match));
   const sort = $("#sort").value;
   const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
-  const pinIdx = g => {
-    let best = 1e9;
-    for (const m of (g.members || [g])) for (const n of [m.name, m.path || "", g.name]) {
-      const i = PINNED.findIndex(x => x.toLowerCase() === n.toLowerCase());
-      if (i >= 0 && i < best) best = i;
-    }
-    return best;
-  };
-  for (const g of list) g.pin = pinIdx(g) < 1e9;
+  for (const g of list) g.pin = pinIndex(g) < 1e9;
   const base = sort === "lang" ? (a, b) => a.language.localeCompare(b.language) || byName(a, b)
     : sort === "version" ? (a, b) => versionKey(b.version).localeCompare(versionKey(a.version)) || byName(a, b)
     : byName;
-  list.sort((a, b) => pinIdx(a) - pinIdx(b) || base(a, b));
+  list.sort(base);
   return list;
 }
 
+const ICON_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
 const ICON_LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.3-1.3"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const ICON_CODE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 5-4 14"/></svg>';
@@ -695,7 +728,9 @@ function burst(btn){
     d.animate([{transform:"translate(0,0) scale(.3)",opacity:1},{transform:"translate("+Math.cos(a)*r*.7+"px,"+Math.sin(a)*r*.7+"px) scale(1)",opacity:1,offset:.45},
       {transform:"translate("+Math.cos(a)*r+"px,"+Math.sin(a)*r+"px) scale(.2)",opacity:0}],{duration:620+Math.random()*120,easing:ease,fill:"forwards"});
   }
-  btn.append(fx); setTimeout(()=>fx.remove(),900);
+  const r = btn.getBoundingClientRect();
+  fx.style.left = (r.left + r.width / 2) + "px"; fx.style.top = (r.top + r.height / 2) + "px";
+  document.body.append(fx); setTimeout(()=>fx.remove(),900);
 }
 function copyPair(label, toastText, url, miniTitle) {
   const copy = el("button", "btn primary copy");
@@ -719,8 +754,8 @@ function copyPair(label, toastText, url, miniTitle) {
   mini.title = miniTitle; mini.setAttribute("aria-label", miniTitle);
   return [copy, mini];
 }
-function card(m) {
-  const c = el("article", "card");
+function card(m, compact = false) {
+  const c = el("article", "card" + (compact ? " compact" : ""));
   const top = el("div", "top");
   if (m.icon) {
     const img = el("img", "icon"); img.src = m.icon; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
@@ -733,23 +768,22 @@ function card(m) {
   const vers = m.group
     ? (m.variants[0].m.version === m.variants[1].m.version ? ["v" + m.version] : m.variants.map(v => v.label + " v" + v.m.version))
     : ["v" + m.version];
-  for (const x of [...vers, m.language, m.site].filter(Boolean)) meta.append(el("span", "badge", x));
+  for (const x of [...vers, m.site].filter(Boolean)) meta.append(el("span", "badge", x));
   t.append(meta);
   top.append(t); c.append(top);
 
   const badges = el("div", "badges");
-  if (m.pin) badges.append(el("span", "badge pin", "★ Recommended"));
+  if (m.pin) { const st = el("span", "badge pin"); st.innerHTML = ICON_STAR; st.title = "Recommended"; st.setAttribute("aria-label", "Recommended"); badges.append(st); }
   if (m.badge) badges.append(el("span", "badge " + (m.badge === "new" ? "new" : "upd"), m.badge === "new" ? "New" : "Updated"));
   for (const k of m.cats) {
     const cat = CATS.find(x => x.key === k);
     badges.append(el("span", "badge cat", cat ? cat.label : "Other"));
   }
-  if (m.group) badges.append(el("span", "badge", m.variants.map(v => v.label).join(" · ")));
   if (m.variant) badges.append(el("span", "badge", m.variant));
-  if (m.author) badges.append(el("span", "badge", m.author));
+  if (m.language) badges.append(el("span", "badge", m.language));
   c.append(badges);
 
-  if (m.changelog) {
+  if (m.changelog && !compact) {
     c.append(el("p", "changelog", m.changelog));
     if (m.changelog.length > 140) {
       const more = el("button", "more", "Read more");
@@ -765,14 +799,54 @@ function card(m) {
     }
   }
 
-  const actions = el("div", m.group ? "actions two" + (m.stack ? " stack" : "") : "actions");
+  const actions = el("div", m.group ? "actions two" : "actions");
   if (m.group) for (const v of m.variants) {
     const seg = el("div", "seg");
-    seg.append(...copyPair(m.stack ? "Copy for " + v.label : "Copy " + v.label, v.label + " link copied", v.m.manifestUrl, "Open " + v.label + " manifest"));
+    seg.append(...copyPair(m.stack || compact ? v.label : "Copy " + v.label, v.label + " link copied", v.m.manifestUrl, "Open " + v.label + " manifest"));
     actions.append(seg);
   } else actions.append(...copyPair("Copy link", "Module link copied", m.manifestUrl, "Open manifest"));
   c.append(actions);
   return c;
+}
+
+const REC_KEY = "modules-rec-collapsed";
+function setRecCollapsed(on, save) {
+  const sec = $("#rec");
+  sec.classList.toggle("collapsed", on);
+  $("#recBody").inert = on;
+  const t = $("#recToggle");
+  t.setAttribute("aria-expanded", String(!on)); t.setAttribute("aria-label", on ? "Expand recommended" : "Collapse recommended");
+  if (save) { try { localStorage.setItem(REC_KEY, on ? "1" : "0"); } catch (e) { /* ignore */ } }
+}
+$("#recToggle").addEventListener("click", () => setRecCollapsed(!$("#rec").classList.contains("collapsed"), true));
+try { setRecCollapsed(localStorage.getItem(REC_KEY) === "1", false); } catch (e) { /* ignore */ }
+
+function updateDots() {
+  const track = $("#recTrack"), dots = [...$("#recDots").children], cards = [...track.children];
+  if (!cards.length) return;
+  const atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+  let idx = atEnd ? cards.length - 1 : 0, best = 1e9;
+  if (!atEnd) cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft - track.offsetLeft - track.scrollLeft); if (d < best) { best = d; idx = i; } });
+  dots.forEach((d, i) => d.classList.toggle("on", i === idx));
+  $("#recDots").hidden = track.scrollWidth <= track.clientWidth + 2;
+}
+let dotRaf = 0;
+$("#recTrack").addEventListener("scroll", () => { cancelAnimationFrame(dotRaf); dotRaf = requestAnimationFrame(updateDots); }, { passive: true });
+addEventListener("resize", updateDots);
+
+function renderRec() {
+  const sec = $("#rec");
+  const filtering = $("#q").value.trim() || state.cats.size || state.langs.size;
+  const recs = groupModules(state.modules).filter(g => pinIndex(g) < 1e9).sort((a, b) => pinIndex(a) - pinIndex(b));
+  sec.hidden = !!filtering || !recs.length;
+  if (sec.hidden) return;
+  const sig = recs.map(g => [g.name, g.version, g.badge, g.icon, (g.members || [g]).map(m => m.manifestUrl).join(",")].join("|")).join("\n");
+  if (sec.dataset.sig === sig) return; // unchanged: keep the cards (and any "Copied" state) as they are
+  sec.dataset.sig = sig;
+  for (const g of recs) g.pin = true;
+  $("#recTrack").replaceChildren(...recs.map(g => card(g, true)));
+  $("#recDots").replaceChildren(...recs.map(() => document.createElement("i")));
+  requestAnimationFrame(updateDots);
 }
 
 function render(animate = true) {
@@ -787,6 +861,7 @@ function render(animate = true) {
   grid.setAttribute("aria-busy", "false");
   const total = groupModules(state.modules).length;
   setCount(list.length === total ? modLabel(total) : list.length + " of " + modLabel(total));
+  renderRec();
   syncControls();
   const empty = $("#state");
   empty.hidden = list.length > 0;
