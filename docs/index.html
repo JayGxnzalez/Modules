@@ -96,8 +96,8 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .top{display:flex;gap:.8rem;align-items:center;min-width:0}
 .icon{width:48px;height:48px;border-radius:11px;flex:none;object-fit:cover;background:var(--chip);border:1px solid var(--line)}
 .icon.ph{display:grid;place-items:center;font-weight:700;color:var(--dim)}
-.name{font-weight:650;font-size:1.02rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.meta{color:var(--dim);font-size:.83rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name{font-weight:700;font-size:1.18rem;letter-spacing:-.01em;line-height:1.25;margin:0 0 .35rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;flex-wrap:wrap;gap:.3rem}
 .badges{display:flex;flex-wrap:wrap;gap:.3rem}
 .badge{font-size:.74rem;padding:.08rem .5rem;border-radius:5px;background:var(--chip);color:var(--dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .badge.cat{background:var(--accent-bg);color:var(--accent-ink)}
@@ -634,7 +634,9 @@ function card(m) {
   } else top.append(placeholder(m.name));
   const t = el("div"); t.style.minWidth = "0";
   t.append(el("h2", "name", m.name));
-  t.append(el("div", "meta", ["v" + m.version, m.language, m.site].filter(Boolean).join(" · ")));
+  const meta = el("div", "meta");
+  for (const x of ["v" + m.version, m.language, m.site].filter(Boolean)) meta.append(el("span", "badge", x));
+  t.append(meta);
   top.append(t); c.append(top);
 
   const badges = el("div", "badges");
