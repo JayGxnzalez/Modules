@@ -110,9 +110,16 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .card:not(.compact) .icon{width:4.75rem;height:4.75rem;border-radius:16px}
 .card:not(.compact) .icon.ph{font-size:1.7rem}
 .top .badges{margin-top:.4rem}
-.pinstar{position:absolute;top:.65rem;right:.65rem;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent-bg);color:var(--accent-ink)}
-.pinstar svg{width:14px;height:14px;fill:currentColor;stroke:none}
-.card.has-pin .name{padding-right:1.7rem}
+/* recommended cards: the card outline is an SVG (drawn in JS, see drawShape) with a rounded bite cut around a ⟡ badge.
+   The numbers here must match PIN in the script. */
+.card.has-pin{--pin-r:10px;--pin-in:14px;isolation:isolate;background:none;box-shadow:none}
+.card .shape{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;pointer-events:none}
+.card .shape path{fill:color-mix(in srgb,var(--card) 74%,transparent);stroke:var(--ring);stroke-width:1;transition:stroke var(--t-in) var(--ease-out)}
+.pinstar{position:absolute;z-index:1;top:calc(var(--pin-in) - var(--pin-r));right:calc(var(--pin-in) - var(--pin-r));
+  width:calc(var(--pin-r) * 2);height:calc(var(--pin-r) * 2);border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--on-accent)}
+.pinstar svg{width:13px;height:13px}
+.card.has-pin .name{padding-right:1.8rem}
 .icon{width:48px;height:48px;border-radius:11px;flex:none;object-fit:cover;background:var(--chip);border:1px solid var(--line)}
 .icon.ph{display:grid;place-items:center;font-weight:700;color:var(--dim)}
 .name{font-weight:700;font-size:1.18rem;letter-spacing:-.01em;line-height:1.25;margin:0 0 .35rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -160,6 +167,8 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
   .btn.mini:hover{background:color-mix(in srgb,var(--accent) 24%,color-mix(in srgb,var(--card) 60%,transparent))}
   .linkbtn:hover{text-decoration:underline}
   .card{transition:transform var(--t-in) var(--ease-out),box-shadow var(--t-in) var(--ease-out)}
+  .card.has-pin:not(.sk):hover{box-shadow:none}
+  .card.has-pin:not(.sk):hover .shape path{stroke:color-mix(in srgb,var(--accent) 50%,transparent)}
   .card:not(.sk):hover{transform:translateY(-2px);
     box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 50%,transparent),inset 0 1px 0 rgba(255,255,255,.07),0 10px 28px color-mix(in srgb,var(--accent) 14%,transparent)}
 }
@@ -178,8 +187,10 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 /* recommended carousel */
 .rec{margin-top:1.4rem}
 .rec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem}
-.rec-head h2{margin:0;font-size:1.02rem;font-weight:650;display:flex;align-items:center;gap:.5rem}
-.rec-head h2 svg{width:16px;height:16px;fill:var(--accent)}
+.rec-head h2{margin:0;color:var(--accent-ink);font-size:1.02rem;font-weight:650;display:flex;align-items:center;gap:.5rem}
+.rec-head h2{color:var(--accent-ink)}
+.rec-head h2 svg{width:17px;height:17px}
+.s4{fill:currentColor;stroke:none}
 .rec-toggle{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--dim);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--t-in) var(--ease-out),background-color var(--t-in) var(--ease-out)}
 .rec-toggle:active{transform:scale(.92)}
 .rec-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg);transition:transform var(--t-in) var(--ease-out)}
@@ -307,7 +318,7 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 
 <section class="rec" id="rec" aria-label="Recommended modules" hidden>
   <div class="rec-head">
-    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>Recommended</h2>
+    <h2><svg class="s4" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10Q55 45 90 50Q55 55 50 90Q45 55 10 50Q45 45 50 10Z"/></svg>Recommended</h2>
     <button type="button" class="rec-toggle" id="recToggle" aria-expanded="true" aria-controls="recBody" aria-label="Collapse recommended"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
   </div>
   <div class="rec-body" id="recBody"><div>
@@ -634,7 +645,7 @@ function visible() {
   return list;
 }
 
-const ICON_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+const ICON_STAR = '<svg class="s4" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10Q55 45 90 50Q55 55 50 90Q45 55 10 50Q45 45 50 10Z"/></svg>';
 const ICON_LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.3-1.3"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const ICON_CODE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 5-4 14"/></svg>';
@@ -776,6 +787,23 @@ function copyPair(label, toastText, url, miniTitle) {
   mini.title = miniTitle; mini.setAttribute("aria-label", miniTitle);
   return [copy, mini];
 }
+/* Card outline with a rounded bite around the ⟡ badge (top-right). Sizes in px; keep PIN in step with the CSS vars. */
+const SVGNS = "http://www.w3.org/2000/svg";
+const PIN = { inset: 14, cut: 16, fillet: 5 };
+function drawShape(c) {
+  const path = c.querySelector(":scope > .shape path"); if (!path) return;
+  const rc = parseFloat(getComputedStyle(c).borderTopLeftRadius) || 12, f = PIN.fillet, R = PIN.cut;
+  const w = c.offsetWidth - 1, h = c.offsetHeight - 1, cx = w - PIN.inset, cy = PIN.inset, k = R / (R + f);
+  if (w < 4 * R) return;
+  const fx = cx - Math.sqrt((R + f) ** 2 - (f - cy) ** 2), fy = cy + Math.sqrt((R + f) ** 2 - ((w - f) - cx) ** 2);
+  const t1 = [cx + (fx - cx) * k, cy + (f - cy) * k], t2 = [cx + ((w - f) - cx) * k, cy + (fy - cy) * k];
+  const a1 = Math.atan2(-(t1[1] - cy), t1[0] - cx), a2 = Math.atan2(-(t2[1] - cy), t2[0] - cx);
+  let sw = (a2 - a1) % (2 * Math.PI); if (sw < 0) sw += 2 * Math.PI;
+  const n = v => v.toFixed(2);
+  path.setAttribute("d", `M${rc},0 L${n(fx)},0 A${f},${f} 0 0 1 ${n(t1[0])},${n(t1[1])} A${R},${R} 0 ${sw > Math.PI ? 1 : 0} 0 ${n(t2[0])},${n(t2[1])} A${f},${f} 0 0 1 ${w},${n(fy)} L${w},${h - rc} A${rc},${rc} 0 0 1 ${w - rc},${h} L${rc},${h} A${rc},${rc} 0 0 1 0,${h - rc} L0,${rc} A${rc},${rc} 0 0 1 ${rc},0 Z`);
+}
+const shapeRO = new ResizeObserver(es => es.forEach(e => drawShape(e.target)));
+
 function card(m, compact = false) {
   const c = el("article", "card" + (compact ? " compact" : ""));
   const top = el("div", "top");
@@ -798,6 +826,9 @@ function card(m, compact = false) {
   if (m.pin) {
     const st = el("span", "pinstar"); st.innerHTML = ICON_STAR; st.title = "Recommended"; st.setAttribute("aria-label", "Recommended");
     c.append(st); c.classList.add("has-pin");
+    const svg = document.createElementNS(SVGNS, "svg"), path = document.createElementNS(SVGNS, "path");
+    svg.setAttribute("class", "shape"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("transform", "translate(.5 .5)");
+    svg.append(path); c.prepend(svg); shapeRO.observe(c);
   }
   if (m.badge) badges.append(el("span", "badge " + (m.badge === "new" ? "new" : "upd"), m.badge === "new" ? "New" : "Updated"));
   for (const k of m.cats) {
