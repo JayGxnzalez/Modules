@@ -7,6 +7,11 @@
 let BASE_URL = 'https://reanime.cz';                                    // current working base; auto-updates if the site moves domains
 const SITE_FALLBACKS = ['https://reanime.cz', 'https://reanime.to'];    // tried in order if a 301-to-homepage move can't be auto-detected from the response
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
+// flixcloud's CDNs (lostdreamland.cc / fernbucket.cc) hotlink-gate EVERYTHING — segments AND
+// subtitles — behind a flixcloud Referer/Origin. A bare request gets {"error":"Item not found"},
+// which the player reports as `unknownFormat` on subs. Stream segments already ride these via the
+// stream object's headers; subtitles need the same headers attached per track (see parseSubs).
+const FLIX_HEADERS = { Referer: 'https://flixcloud.cc/', Origin: 'https://flixcloud.cc' };
 
 function log(m) { try { console.log('[Reanime] ' + m); } catch (_) {} }
 
@@ -188,11 +193,13 @@ function grab(html, name) {
   return m ? m[1] : null;
 }
 function parseSubs(html) {
+  // Each track gets FLIX_HEADERS: lostdreamland.cc / fernbucket.cc hotlink-gate subtitle files
+  // behind a flixcloud Referer/Origin. Without them the host returns {"error":"Item not found"},
+  // which Shirox's subtitle loader reports as `unknownFormat`. These are the same headers the
+  // stream object sends for the (also hotlink-gated) video/audio segments.
   const out = [], re = /url:"([^"]+)"\s*,\s*language:"([^"]+)"\s*,\s*format:"([^"]+)"/g; let m;
   while ((m = re.exec(html))) {
-    const url = m[1].replace(/\\\//g, '/');
-    log('[subs] ' + m[2] + ' format=' + m[3] + ' ' + url);                   // DEBUG: declared format + resolved URL per track
-    out.push({ url: url, label: m[2] });
+    out.push({ url: m[1].replace(/\\\//g, '/'), label: m[2], headers: FLIX_HEADERS });
   }
   return out;
 }
@@ -322,8 +329,8 @@ async function extractStreamUrl(url) {
           playlistKey: r.pk
         });
         // Dedupe on host-stripped path, not full URL: HD-1 and HD-2 serve the SAME
-        // subtitle file from different CDN hosts (rundowncdn vs cobaltcdn) at the same
-        // path, so a full-URL check misses them. Path = true-duplicate identity;
+        // subtitle file from different CDN hosts (lostdreamland.cc vs fernbucket.cc) at the
+        // same path, so a full-URL check misses them. Path = true-duplicate identity;
         // genuinely different tracks (_eng_3 vs _eng_4 ...) keep distinct paths.
         for (const s of (r.subs || [])) {
           const key = String(s.url || '').replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
