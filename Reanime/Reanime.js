@@ -189,7 +189,11 @@ function grab(html, name) {
 }
 function parseSubs(html) {
   const out = [], re = /url:"([^"]+)"\s*,\s*language:"([^"]+)"\s*,\s*format:"([^"]+)"/g; let m;
-  while ((m = re.exec(html))) out.push({ url: m[1].replace(/\\\//g, '/'), label: m[2] });
+  while ((m = re.exec(html))) {
+    const url = m[1].replace(/\\\//g, '/');
+    log('[subs] ' + m[2] + ' format=' + m[3] + ' ' + url);                   // DEBUG: declared format + resolved URL per track
+    out.push({ url: url, label: m[2] });
+  }
   return out;
 }
 function runWasmR(inst, inB, k1, k2, seedInt) {
