@@ -1,515 +1,1538 @@
 // AllManga (SUB) Module
-// Pure JS AES-256-GCM decryption + aaReq auth + clock.json resolution + subtitle extraction
+// AllAnime SUB-only translation flow. Synced with the allmanga v1.16.1 fixes:
+// build 194 keygen (yearly epoch, k7 episode lane), live persisted EPISODE_QUERY
+// hash, Popular + relevance search, timerless rate-limit handling, success-only
+// stream cache, dead-source filtering, and multi-track subtitle collection.
+const BASE_URL = 'https://allmanga.to';
+const API_URLS = [
+    'https://api.mkissa.net/api',
+    'https://api.allanime.day/api'
+];
+const API_URL = API_URLS[0];
+const CLOCK_BASE = 'https://allanime.day';
 
-var ALLANIME_API = 'https://api.allanime.day/api';
-var ALLANIME_REFR = 'https://mkissa.to';
-var ALLANIME_KEY = 'a254aa27c410f297bd04ba33a0c0df7ff4e706bf3ae27271c6703f84e750f552';
-var ALLANIME_W = null;
-var ALLANIME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0';
-var SEARCH_HASH = 'a24c500a1b765c68ae1d8dd85174931f661c71369c89b92b88b75a725afc471c';
-var EPISODES_HASH = '043448386c7a686bc2aabfbb6b80f6074e795d350df48015023b079527b0848a';
-var SOURCES_HASH = 'd405d0edd690624b66baba3068e0edc3ac90f1597d898a1ec8db4e5c43c00fec';
-
-var HEADERS = {
-    'User-Agent': ALLANIME_UA,
-    'Origin': ALLANIME_REFR,
-    'Referer': ALLANIME_REFR + '/'
-};
-
-var SOURCES_HEADERS = {
-    'User-Agent': ALLANIME_UA,
-    'Origin': 'https://youtu-chan.com',
-    'Referer': 'https://youtu-chan.com'
-};
-
-var HEX_MAP = {
-    '79':'A','7a':'B','7b':'C','7c':'D','7d':'E','7e':'F','7f':'G','70':'H','71':'I','72':'J',
-    '73':'K','74':'L','75':'M','76':'N','77':'O','68':'P','69':'Q','6a':'R','6b':'S','6c':'T',
-    '6d':'U','6e':'V','6f':'W','60':'X','61':'Y','62':'Z','59':'a','5a':'b','5b':'c','5c':'d',
-    '5d':'e','5e':'f','5f':'g','50':'h','51':'i','52':'j','53':'k','54':'l','55':'m','56':'n',
-    '57':'o','48':'p','49':'q','4a':'r','4b':'s','4c':'t','4d':'u','4e':'v','4f':'w','40':'x',
-    '41':'y','42':'z','08':'0','09':'1','0a':'2','0b':'3','0c':'4','0d':'5','0e':'6','0f':'7',
-    '00':'8','01':'9','15':'-','16':'.','67':'_','46':'~','02':':','17':'/','07':'?','1b':'#',
-    '63':'[','65':']','78':'@','19':'!','1c':'$','1e':'&','10':'(','11':')','12':'*','13':'+',
-    '14':',','03':';','05':'=','1d':'%'
-};
-
-var SBOX = [
-    0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
-    0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
-    0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
-    0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
-    0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
-    0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
-    0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
-    0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
-    0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
-    0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
-    0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
-    0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
-    0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
-    0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
-    0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
-    0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+const KEYGEN_URLS = [
+    'https://raw.githubusercontent.com/sdaqo/anipy-cli/refs/heads/key-gen/scripts/keygen/keygen.json',
+    'https://raw.githubusercontent.com/sdaqo/anipy-cli/key-gen/scripts/keygen/keygen.json'
 ];
 
-// aaReq credential cache
-var aaCreds = null;
-var aaCredsTime = 0;
-var aaCredsPromise = null;
+// Live AllAnime episode query is a persisted GraphQL document; its SHA-256 is
+// the persistedQuery hash the API expects. Keep this text byte-for-byte in
+// sync with the site (verified 2026-12-05: hash 670bbf38...). A stale string
+// here is what makes the episode API answer NEED_CAPTCHA.
+const EPISODE_QUERY = "\nquery(\n$showId: String!\n$translationType: VaildTranslationTypeEnumType!\n$episodeString: String!\n) {\nepisode(\nshowId: $showId\ntranslationType: $translationType\nepisodeString: $episodeString\n) {\nepisodeString\nuploadDate\nsourceUrls\nthumbnail\nnotes\nshow{\n\n\n_id\nname\nenglishName\nnativeName\nslugTime\n\nthumbnail\n\ntbObj {\n  u\n  sm\n  md\n  ts\n}\n\nlastEpisodeInfo\nlastEpisodeDate\ntype\nseason\nscore\nairedStart\navailableEpisodes\nepisodeDuration\nepisodeCount\n# lastUpdateStart\nlastUpdateEnd\ncharacterCount\nplaylistCount\ntierListCount\nworldMapCount\ncaseFileCount\nisAdult\nadultAssetsHidden\n\nsiteRanks {\n  entries {\n    key\n    label\n    position\n    delta\n    sortOrder\n    score\n    windowDays\n  }\n  weekly { score windowDays }\n  monthly { score windowDays }\n  overall { score windowDays }\n  bookmarked { score windowDays }\n  bookmarkedOverall { score windowDays }\n  boostedMonthly { score windowDays }\n  boosted { score windowDays }\n}\n\n\ndescription\nbroadcastInterval\nbanner\ncharacters\navailableEpisodesDetail\nnameOnlyString\ncharacters\nisAdult\nrelatedShows\nrelatedMangas\naltNames\ndisqusIds\n}\npageStatus{\n_id\nnotes\npageId\nshowId\n\n# ranks:[Object]\nviews\nlikesCount\ncommentCount\ndislikesCount\nboostsCount\nreviewCount\nuserScoreCount\nuserScoreTotalValue\nuserScoreAverValue\nviewers{\nfirstViewers{\nviewCount\nlastWatchedDate\nuser{\n\n  \n  \n  _id\n  username\n  displayName\n  createdAt\n  picture\n  reputation\n  roleLevel\n\n  \n  brief\n  followerCount\n  followingCount\n  pDec\n  equippedBadgeKey\n  equippedBadge {\n    \n  key\n  name\n  rank\n  iconPath\n  date\n  \n  badgeUi {\n    markKind\n    tone\n    shine\n    shineRate\n  }\n\n\n  }\n  personaTags\n  \n  ugcContributorStats {\n    mediaEditReviewSubmitCount\n    mediaEditApprovedCount\n    mediaEditRejectedCount\n    mediaEditAppliedCount\n    mediaEditContributionPoints\n    mediaEditModContributionPoints\n  }\n\n\n  hideMe\n\n}\n}\nrecViewers{\nviewCount\nlastWatchedDate\nuser{\n\n  \n  \n  _id\n  username\n  displayName\n  createdAt\n  picture\n  reputation\n  roleLevel\n\n  \n  brief\n  followerCount\n  followingCount\n  pDec\n  equippedBadgeKey\n  equippedBadge {\n    \n  key\n  name\n  rank\n  iconPath\n  date\n  \n  badgeUi {\n    markKind\n    tone\n    shine\n    shineRate\n  }\n\n\n  }\n  personaTags\n  \n  ugcContributorStats {\n    mediaEditReviewSubmitCount\n    mediaEditApprovedCount\n    mediaEditRejectedCount\n    mediaEditAppliedCount\n    mediaEditContributionPoints\n    mediaEditModContributionPoints\n  }\n\n\n  hideMe\n\n}\n}\n}\n\n}\nepisodeInfo{\nnotes\nthumbnails\n\ntbObj {\n  u\n  sm\n  md\n  ts\n}\n\nvidInforssub\nuploadDates\nvidInforsdub\nvidInforsraw\ndescription\n}\nversionFix\n}\n}\n";
 
-function hexToBytes(hex) {
-    var bytes = new Uint8Array(hex.length / 2);
-    for (var i = 0; i < hex.length; i += 2) bytes[i/2] = parseInt(hex.substr(i,2),16);
-    return bytes;
+const SOURCE_PRIORITY = ['Default', 'Yt-mp4', 'S-Mp4', 'Ak', 'Uv-mp4', 'Luf-Mp4', 'Mp4'];
+
+// Known-good keygen snapshot (build 194, epoch 5, lane k7) — captured live
+// on 2026-12-02 via CDP from mkissa.to (bootstrap response partB
+// tCO14XTwhSwG93k8au4o0PSIKUCJNsDi71EcMRoce3w=, k7).
+// Key = partB XOR mask(194); mask blocks/consts extracted from the live
+// crypto chunk _fndRr3w.js (build 194, Df config decoded; boot token
+// reproduces the app's live x-aa-boot byte-for-byte; bootstrap -> 200).
+// Boot token algorithm (two-stage HMAC, build 194):
+//   f    = HMAC(mask, AA_BOOT_PREFIX + build_id)
+//   boot = hex(HMAC(f, lane/group/epoch/buildId/host))   // "/" -joined; order
+//          comes from Df.parts = ["lane","group","epoch","buildId","host"]
+// Epochs changed in build 194: yearly, floor(now/315360000000) (was 7-day).
+// Note: content lanes are routed per persisted query — chapterPages runs on
+// k9, episode on k7, music on k2 (the app's lane router). This module
+// only calls episode, so the fallback lane is k7.
+const FALLBACK_KEYGEN = {
+    build_id: '194',
+    epoch: 5,
+    lane: 'k7',
+    key: '0b15a379d221e17ec2a93b49c8e9d424382e549138820adb938c42626fc18f7c',
+    static_key: 'Xot36i3lK3:v1'
+};
+
+/* Self-bootstrap inputs (extracted from the mkissa.to crypto chunk, build 194).
+   The client derives its own AES key without any secret server round-trip:
+     embed[i]   = concat(base64decode(mask blocks))          [32 bytes]
+     salt[i]    = (buildId.charCodeAt(i % len) || 0)
+                  ^ ((i * AA_SALT_MUL + AA_SALT_ADD) & 255)
+     linear[i]  = ((i >> 3) * AA_FRAG_MUL + (i % 8) * AA_FRAG_ADD) & 255
+     mask[i]    = embed[i] ^ salt[i] ^ linear[i]
+   The chunk's Df config carries envXor:237 (hidden behind the rT() env check),
+   but PRODUCTION applies envXor=0 (verified 2026-12-02: the live x-aa-boot is
+   reproduced with the raw mask; ^237 is rejected). If a future build rejects
+   tokens, sweep envXor 0..255 before assuming the blocks changed.
+     hmacKey    = HMAC-SHA256(mask, AA_BOOT_PREFIX + buildId)
+     bootTok    = hex(HMAC-SHA256(hmacKey, `${lane}/${group}/${epoch}/${buildId}/${host}`))
+     GET {AA_BOOTSTRAP_URL}?buildId=<id>&k=<lane>  (x-build-id / x-aa-boot headers)
+     key        = first32(base64decode(partB)) XOR mask
+   Epochs are YEARLY from build 194: floor(now/315360000000); during the first
+   day of an epoch the previous one is still accepted. group is "mkissa" for the
+   public hosts, and the boot message uses the FULL host (with TLD, lowercased,
+   www. stripped). */
+const AA_MASK_BLOCKS = ['NKe0NQ0FK68=', '3Lk7k/fAQC8=', '444mAPtxkZ0=', 'FQ4enDwLmf8='];
+const AA_SALT_MUL = 178;
+const AA_SALT_ADD = 186;
+const AA_FRAG_MUL = 102;
+const AA_FRAG_ADD = 196;
+const AA_BOOT_PREFIX = '5QBMvTG:';
+const AA_EPOCH_MS = 315360000000;
+const AA_DAY_MS = 86400000;
+const AA_BOOTSTRAP_URL = 'https://api.mkissa.net/client-crypto/v1/bootstrap';
+const AA_BOOT_HOST = 'mkissa.to';
+const AA_BOOT_GROUP = 'mkissa';
+
+const CDN_BASES = [
+    'https://allmanga.to',
+    'https://mkissa.to'
+];
+
+let aaKeyCache = { keys: null, ts: 0 };
+
+if (typeof console !== 'undefined') console.log('AllManga (SUB) v1.1.0 (AllAnime core v1.16.1, build 194 keygen, yearly epoch, k7 episode lane, Popular+relevance search)');
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+const API_HEADERS = {
+    'Origin': BASE_URL,
+    'Referer': BASE_URL + '/',
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/plain, */*',
+    'User-Agent': UA
+};
+
+const STREAM_HEADERS = {
+    'Referer': 'https://allanimenews.com/',
+    'Origin': 'https://allanimenews.com',
+    'User-Agent': UA
+};
+
+/* MAIN FUNCTIONS */
+
+// The Sora app's JavaScriptCore exposes NO setTimeout/setInterval, so any
+// use of it crashes in-app ("Can't find variable: setTimeout"). timerSafe()
+// returns a promise that resolves after ms when timers exist, else resolves
+// immediately — keeping the module functional in BOTH environments.
+function timerSafe(ms) {
+    if (typeof setTimeout === 'function') {
+        return new Promise(function(resolve) { setTimeout(resolve, ms || 0); });
+    }
+    return Promise.resolve();
 }
 
-function base64ToBytes(b64) {
-    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
-    var str = String(b64).replace(/=+$/, '');
-    var output = new Uint8Array(Math.floor(str.length * 3 / 4) + 3);
-    var bc = 0, bs = 0, idx = 0;
-    for (var i = 0; i < str.length; i++) {
-        var buffer = chars.indexOf(str.charAt(i));
-        if (~buffer) {
-            bs = bc % 4 ? bs * 64 + buffer : buffer;
-            if (bc++ % 4) output[idx++] = 255 & bs >> (-2 * bc & 6);
+// Race the given promise against a fallback after timeoutMs. In-app there
+// are no timers, so the timeout branch NEVER settles — only the fetch can
+// win, and the app's own overall timeout bounds the wait.
+async function timedFallback(promise, timeoutMs, fallback) {
+    if (typeof setTimeout !== 'function') {
+        try { return await promise; } catch (e) { return fallback; }
+    }
+    return Promise.race([
+        Promise.resolve(promise).catch(function() { return fallback; }),
+        timerSafe(timeoutMs).then(function() { return fallback; })
+    ]);
+}
+
+function searchKey(text) {
+    let s = String(text || '').toLowerCase();
+    if (typeof s.normalize === 'function') {
+        s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return s.replace(/&[a-z0-9#]+;/gi, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+// The API's default order is Latest_Update, which puts movies/specials ahead
+// of the series a user typed (e.g. "naruto" -> "Road of Naruto" first). Ask
+// for Popular (keeps the query filter; Trending still ignores it) and then
+// rank exact/prefix title matches first on the client.
+function rankSearchShows(shows, query) {
+    const queryKey = searchKey(query);
+    const queryTokens = queryKey ? queryKey.split(' ') : [];
+    return shows.map(function(show, index) {
+        const title = cleanText(show.englishName || show.name || '');
+        const titleKey = searchKey(title);
+        let score = 5;
+        if (titleKey) {
+            if (titleKey === queryKey) score = 0;
+            else if (queryKey && titleKey.indexOf(queryKey) === 0) score = 1;
+            else if (queryKey && titleKey.indexOf(queryKey) !== -1) score = 2;
+            else if (queryTokens.length && queryTokens.every(function(t) { return titleKey.indexOf(t) !== -1; })) score = 3;
+            else score = 4;
         }
-    }
-    return output.slice(0, idx);
-}
-
-function bytesToBase64(bytes) {
-    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-    var result = '';
-    for (var i = 0; i < bytes.length; i += 3) {
-        var b0 = bytes[i], b1 = bytes[i+1] || 0, b2 = bytes[i+2] || 0;
-        result += chars[b0 >> 2];
-        result += chars[((b0 & 3) << 4) | (b1 >> 4)];
-        result += i+1 < bytes.length ? chars[((b1 & 15) << 2) | (b2 >> 6)] : '=';
-        result += i+2 < bytes.length ? chars[b2 & 63] : '=';
-    }
-    return result;
-}
-
-function xtime(a) { return ((a<<1)^(a&0x80?0x1b:0))&0xff; }
-function aesSubBytes(s){for(var i=0;i<16;i++)s[i]=SBOX[s[i]];}
-function aesShiftRows(s){var t;t=s[1];s[1]=s[5];s[5]=s[9];s[9]=s[13];s[13]=t;t=s[2];s[2]=s[10];s[10]=t;t=s[6];s[6]=s[14];s[14]=t;t=s[15];s[15]=s[11];s[11]=s[7];s[7]=s[3];s[3]=t;}
-function aesMixColumns(s){for(var i=0;i<16;i+=4){var s0=s[i],s1=s[i+1],s2=s[i+2],s3=s[i+3],h=s0^s1^s2^s3;s[i]^=h^xtime(s0^s1);s[i+1]^=h^xtime(s1^s2);s[i+2]^=h^xtime(s2^s3);s[i+3]^=h^xtime(s3^s0);}}
-function aesAddRoundKey(s,w,r){for(var i=0;i<16;i++)s[i]^=w[r*16+i];}
-
-function aesKeyExpansion(key) {
-    var RCON=[0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
-    var w=new Uint8Array(240); w.set(key);
-    for(var i=8;i<60;i++){var t=w.slice((i-1)*4,i*4);
-    if(i%8===0)t=new Uint8Array([SBOX[t[1]]^RCON[i/8-1],SBOX[t[2]],SBOX[t[3]],SBOX[t[0]]]);
-    else if(i%8===4)t=new Uint8Array([SBOX[t[0]],SBOX[t[1]],SBOX[t[2]],SBOX[t[3]]]);
-    for(var j=0;j<4;j++)w[i*4+j]=w[(i-8)*4+j]^t[j];}
-    return w;
-}
-
-function aesEncryptBlock(block, w) {
-    var s=new Uint8Array(block); aesAddRoundKey(s,w,0);
-    for(var r=1;r<14;r++){aesSubBytes(s);aesShiftRows(s);aesMixColumns(s);aesAddRoundKey(s,w,r);}
-    aesSubBytes(s);aesShiftRows(s);aesAddRoundKey(s,w,14); return s;
-}
-
-function aesGcmDecrypt(ciphertextWithTag, keyHex, iv) {
-    if(!ALLANIME_W) ALLANIME_W = aesKeyExpansion(hexToBytes(keyHex));
-    var w=ALLANIME_W, ctLen=ciphertextWithTag.length-16, ciphertext=ciphertextWithTag.slice(0,ctLen);
-    var j0=new Uint8Array(16); for(var i=0;i<12;i++)j0[i]=iv[i]; j0[15]=1;
-    var plaintext=new Uint8Array(ciphertext.length);
-    for(var pos=0;pos<ciphertext.length;pos+=16){
-        var ctr=new Uint8Array(j0), blockNum=Math.floor(pos/16)+2;
-        ctr[12]=(blockNum>>>24)&0xff;ctr[13]=(blockNum>>>16)&0xff;ctr[14]=(blockNum>>>8)&0xff;ctr[15]=blockNum&0xff;
-        var keystream=aesEncryptBlock(ctr,w), blockSize=Math.min(16,ciphertext.length-pos);
-        for(var k=0;k<blockSize;k++)plaintext[pos+k]=ciphertext[pos+k]^keystream[k];
-    }
-    return plaintext;
-}
-
-function decodeTobeparsed(tobeparsed, keyHex) {
-    try {
-        var b64=tobeparsed, pad=b64.length%4;
-        if(pad) b64+='===='.slice(pad);
-        var data=base64ToBytes(b64), iv=data.slice(1,13), ct=data.slice(13);
-        var plain=aesGcmDecrypt(ct, keyHex || ALLANIME_KEY, iv);
-        var result=''; for(var i=0;i<plain.length;i++) result+=String.fromCharCode(plain[i]);
-        try{return decodeURIComponent(escape(result));}catch(e){return result;}
-    } catch(e) { return null; }
-}
-
-function decodeProviderUrl(encoded) {
-    if(encoded.indexOf('--')!==0) return encoded;
-    var hex=encoded.slice(2), result='';
-    for(var i=0;i<hex.length;i+=2) result+=HEX_MAP[hex.substr(i,2)]||'';
-    return result.replace('/clock','/clock.json');
-}
-
-async function soraFetch(url, options) {
-    options = options || { headers:{}, method:'GET', body:null };
-    try {
-        if(typeof fetchv2!=='undefined') return await fetchv2(url,options.headers||{},options.method||'GET',options.body||null,true,options.encoding||'utf-8');
-        return await fetch(url, options);
-    } catch(e) { try{return await fetch(url,options);}catch(err){return null;} }
-}
-
-// aaReq generation using pure JS crypto (no crypto.subtle)
-async function fetchCreds() {
-    try {
-        var bootstrapRes = await soraFetch('https://api.allanime.day/client-crypto/v1/bootstrap?buildId=13', {
-            method: 'GET',
-            headers: { 'User-Agent': ALLANIME_UA, 'x-build-id': '13', 'Origin': ALLANIME_REFR, 'Referer': ALLANIME_REFR + '/' }
-        });
-        var epoch = null, partB = null;
-        if (bootstrapRes) {
-            var bText = typeof bootstrapRes.text === 'function' ? await bootstrapRes.text() : null;
-            if (bText) {
-                try {
-                    var bJson = JSON.parse(bText);
-                    epoch = bJson.epoch !== undefined ? String(bJson.epoch) : null;
-                    partB = bJson.partB || null;
-                } catch(e) {}
-            }
-        }
-
-        if (!epoch || !partB) {
-            var res = await soraFetch(ALLANIME_REFR, { method: 'GET', headers: { 'User-Agent': ALLANIME_UA } });
-            if (res) {
-                var html = typeof res.text === 'function' ? await res.text() : null;
-                if (html) {
-                    var epochMatch = html.match(/"epoch":(\d+)/);
-                    if (!epoch) epoch = epochMatch ? epochMatch[1] : null;
-                    var partBMatch = html.match(/"partB":"([^"]+)"/);
-                    if (!partB) partB = partBMatch ? partBMatch[1] : null;
-                }
-            }
-        }
-
-        var htmlRes = await soraFetch(ALLANIME_REFR, { method: 'GET', headers: { 'User-Agent': ALLANIME_UA } });
-        if (!htmlRes) return null;
-        var html = typeof htmlRes.text === 'function' ? await htmlRes.text() : null;
-        if (!html) return null;
-        var appjsMatch = html.match(/https:\/\/cdn\.allanime\.day\/all\/mk\/_app\/immutable\/entry\/app\.[^"']+\.js/);
-        var appjsUrl = appjsMatch ? appjsMatch[0] : null;
-
-        if (!epoch || !partB || !appjsUrl) {
-            console.log('fetchCreds: missing epoch/partB/appjs epoch=' + epoch + ' partB=' + (partB||'null').substring(0,10) + ' appjs=' + !!appjsUrl);
-            return null;
-        }
-
-        var appRes = await soraFetch(appjsUrl, { method: 'GET', headers: { 'User-Agent': ALLANIME_UA } });
-        if (!appRes) return null;
-        var appText = typeof appRes.text === 'function' ? await appRes.text() : null;
-        if (!appText) return null;
-
-        var chunkMatch = appText.match(/from\s*["']\.\.(\/chunks\/[^"'\s]+?\.[a-z0-9]+)["']\s*;\s*import/i);
-        var chunkPath = chunkMatch ? chunkMatch[1] : null;
-        if (!chunkPath) {
-            console.log('fetchCreds: missing chunk path');
-            return null;
-        }
-
-        var chunkUrl = 'https://cdn.allanime.day/all/mk/_app/immutable' + chunkPath;
-        var chunkRes = await soraFetch(chunkUrl, { method: 'GET', headers: { 'User-Agent': ALLANIME_UA } });
-        if (!chunkRes) return null;
-        var chunkText = typeof chunkRes.text === 'function' ? await chunkRes.text() : null;
-        if (!chunkText) return null;
-
-        var maskMatch = chunkText.match(/[0-9a-f]{64}/i);
-        var mask = maskMatch ? maskMatch[0] : null;
-        var buildIdMatch = chunkText.match(/[0-9a-f]{64}[^;]*?"(\d+)"/i);
-        var buildId = buildIdMatch ? buildIdMatch[1] : null;
-
-        if (!mask || !buildId) {
-            console.log('fetchCreds: missing mask/buildId');
-            return null;
-        }
-
-        console.log('fetchCreds: ok epoch=' + epoch + ' buildId=' + buildId);
-        return { epoch: epoch, partB: partB, mask: mask, buildId: buildId };
-    } catch(e) {
-        return null;
-    }
-}
-
-async function getCreds() {
-    var now = Date.now();
-    if (aaCreds && (now - aaCredsTime < 300000)) return aaCreds;
-    if (!aaCredsPromise) {
-        aaCredsPromise = fetchCreds().then(function(c) {
-            if (c) { aaCreds = c; aaCredsTime = Date.now(); }
-            aaCredsPromise = null;
-            return c;
-        });
-    }
-    return aaCredsPromise;
-}
-
-function deriveAaKey(creds) {
-    try {
-        var maskBytes = hexToBytes(creds.mask);
-        var partBBytes = base64ToBytes(creds.partB);
-        var key = new Uint8Array(32);
-        for (var i = 0; i < 32; i++) key[i] = partBBytes[i] ^ maskBytes[i % maskBytes.length];
-        return key;
-    } catch(e) { return null; }
-}
-
-function puresha256(strInput) {
-    var bytes = stringToUtf8Bytes(strInput);
-    var hash = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    var k = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-    var l = bytes.length;
-    var words = new Uint32Array((((l+8)>>6)+1)<<4);
-    for(var i=0;i<l;i++) words[i>>2]|=bytes[i]<<(24-(i&3)*8);
-    words[l>>2]|=0x80<<(24-(l&3)*8);
-    words[words.length-1]=l*8;
-    var w=new Uint32Array(64);
-    for(var i=0;i<words.length;i+=16){
-        for(var j=0;j<16;j++) w[j]=words[i+j];
-        for(var j=16;j<64;j++){var s0=((w[j-15]>>>7)|(w[j-15]<<25))^((w[j-15]>>>18)|(w[j-15]<<14))^(w[j-15]>>>3);var s1=((w[j-2]>>>17)|(w[j-2]<<15))^((w[j-2]>>>19)|(w[j-2]<<13))^(w[j-2]>>>10);w[j]=w[j-16]+s0+w[j-7]+s1;}
-        var a=hash[0],b=hash[1],c=hash[2],d=hash[3],e=hash[4],f=hash[5],g=hash[6],h=hash[7];
-        for(var j=0;j<64;j++){var S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));var ch=(e&f)^(~e&g);var t1=h+S1+ch+k[j]+w[j];var S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));var maj=(a&b)^(a&c)^(b&c);var t2=S0+maj;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}
-        hash[0]=(hash[0]+a)|0;hash[1]=(hash[1]+b)|0;hash[2]=(hash[2]+c)|0;hash[3]=(hash[3]+d)|0;hash[4]=(hash[4]+e)|0;hash[5]=(hash[5]+f)|0;hash[6]=(hash[6]+g)|0;hash[7]=(hash[7]+h)|0;
-    }
-    var result=new Uint8Array(32);
-    for(var i=0;i<8;i++){result[i*4]=hash[i]>>>24;result[i*4+1]=hash[i]>>>16;result[i*4+2]=hash[i]>>>8;result[i*4+3]=hash[i];}
-    return result;
-}
-
-function stringToUtf8Bytes(str) {
-    var bytes = [];
-    for (var i = 0; i < str.length; i++) {
-        var code = str.charCodeAt(i);
-        if (code < 0x80) bytes.push(code);
-        else if (code < 0x800) bytes.push(0xc0|(code>>6), 0x80|(code&0x3f));
-        else bytes.push(0xe0|(code>>12), 0x80|((code>>6)&0x3f), 0x80|(code&0x3f));
-    }
-    return new Uint8Array(bytes);
-}
-
-function aesGcmEncryptPure(key, iv, plaintext) {
-    var w = aesKeyExpansion(key);
-    var H = aesEncryptBlock(new Uint8Array(16), w);
-    var j0 = new Uint8Array(16);
-    for (var i = 0; i < 12; i++) j0[i] = iv[i];
-    j0[15] = 1;
-    var ct = new Uint8Array(plaintext.length);
-    var counter = new Uint8Array(j0);
-    for (var i = 0; i < plaintext.length; i += 16) {
-        for (var c = 15; c >= 12; c--) { if (counter[c] === 255) counter[c] = 0; else { counter[c]++; break; } }
-        var ks = aesEncryptBlock(counter, w);
-        var chunk = Math.min(16, plaintext.length - i);
-        for (var j = 0; j < chunk; j++) ct[i+j] = plaintext[i+j] ^ ks[j];
-    }
-    var ctLen = ct.length, adLen = 0;
-    var adPad = (16 - (adLen%16))%16, ctPad = (16 - (ctLen%16))%16;
-    var ghIn = new Uint8Array(adLen+adPad+ctLen+ctPad+16);
-    ghIn.set(ct, adLen+adPad);
-    var lo = adLen+adPad+ctLen+ctPad;
-    var ctBits = ctLen*8;
-    ghIn[lo+12]=ctBits>>>24;ghIn[lo+13]=(ctBits>>>16)&0xff;ghIn[lo+14]=(ctBits>>>8)&0xff;ghIn[lo+15]=ctBits&0xff;
-    function gfmul(x,y){var r=new Uint8Array(16),v=new Uint8Array(x);for(var i=0;i<128;i++){var bit=(y[i>>3]>>>(7-(i&7)))&1;if(bit)for(var j=0;j<16;j++)r[j]^=v[j];var carry=v[15]&1;for(var j=15;j>0;j--)v[j]=(v[j]>>>1)|((v[j-1]&1)<<7);v[0]=v[0]>>>1;if(carry)v[0]^=0xe1;}return r;}
-    var Y=new Uint8Array(16);
-    for(var i=0;i<ghIn.length;i+=16){for(var j=0;j<16;j++)Y[j]^=ghIn[i+j];Y=gfmul(Y,H);}
-    var j0enc=aesEncryptBlock(j0,w);
-    var tag=new Uint8Array(16);
-    for(var j=0;j<16;j++) tag[j]=Y[j]^j0enc[j];
-    var out=new Uint8Array(ct.length+16);
-    out.set(ct);out.set(tag,ct.length);
-    return out;
-}
-
-async function buildAaReq(queryHash) {
-    try {
-        var creds = await getCreds();
-        if (!creds) return null;
-        var rawKey = deriveAaKey(creds);
-        if (!rawKey) return null;
-        var interval = 5 * 60 * 1000;
-        var ts = Math.floor(Date.now() / interval) * interval;
-        var epoch = creds.epoch;
-        var buildId = creds.buildId;
-        var iv = puresha256(epoch + ':' + buildId + ':' + queryHash + ':' + ts).slice(0, 12);
-        var payload = JSON.stringify({ v: 1, ts: ts, epoch: parseInt(epoch), buildId: String(buildId), qh: queryHash });
-        var plaintext = stringToUtf8Bytes(payload);
-        var ctWithTag = aesGcmEncryptPure(rawKey, iv, plaintext);
-        var result = new Uint8Array(1 + 12 + ctWithTag.length);
-        result[0] = 1;
-        result.set(iv, 1);
-        result.set(ctWithTag, 13);
-        return bytesToBase64(result);
-    } catch(e) {
-        return null;
-    }
-}
-
-async function allanimeGet(variables, hash, customHeaders, includeAaReq) {
-    var encoded = encodeURIComponent(JSON.stringify(variables));
-    var extObj = { persistedQuery: { version: 1, sha256Hash: hash } };
-    if (includeAaReq) {
-        var aaReq = await buildAaReq(hash);
-        if (aaReq) extObj.aaReq = aaReq;
-    }
-    var ext = encodeURIComponent(JSON.stringify(extObj));
-    var url = ALLANIME_API + '?variables=' + encoded + '&extensions=' + ext;
-    var headers = customHeaders || HEADERS;
-    try {
-        var res = await soraFetch(url, { headers: headers, method: 'GET', body: null });
-        if (!res) return null;
-        var text = typeof res.text === 'function' ? await res.text() : null;
-        if (!text || text.trim().indexOf('<') === 0) return null;
-        return JSON.parse(text);
-    } catch(e) { if (includeAaReq) console.log('[AM] allanimeGet error: ' + e); return null; }
-}
-
-function extractSubtitlesFromLinks(links) {
-    var subtitles = [];
-    if (!links || !links.length) return subtitles;
-    for (var i = 0; i < links.length; i++) {
-        var link = links[i];
-        var tracks = link.subtitles || link.captions || link.tracks || [];
-        for (var j = 0; j < tracks.length; j++) {
-            var t = tracks[j];
-            var url = t.src || t.file || t.url || '';
-            var label = t.label || t.language || t.srcLang || 'Unknown';
-            var lang = t.srcLang || t.language || t.lang || 'en';
-            if (url && url.indexOf('http') === 0) {
-                subtitles.push({ url: url, language: lang, label: label });
-            }
-        }
-    }
-    return subtitles;
-}
-
-async function resolveStreamUrl(source) {
-    try {
-        var rawUrl = source.sourceUrl;
-        var decoded = decodeProviderUrl(rawUrl);
-        if (!decoded) return null;
-        if (decoded.indexOf('/') === 0) decoded = 'https://allanime.day' + decoded;
-        if (decoded.indexOf('http') !== 0) return null;
-        if (decoded.indexOf('clock.json') !== -1) {
-            var fetchPromise = soraFetch(decoded, {
-                method: 'GET',
-                headers: { 'User-Agent': ALLANIME_UA, 'Referer': ALLANIME_REFR + '/', 'Origin': ALLANIME_REFR }
-            });
-            var timeoutPromise = new Promise(function(resolve) { setTimeout(function() { resolve(null); }, 8000); });
-            var res = await Promise.race([fetchPromise, timeoutPromise]);
-            if (!res) return null;
-            var text = typeof res.text === 'function' ? await res.text() : null;
-            if (!text) return null;
-            var json = JSON.parse(text);
-            if (json && json.links && json.links.length > 0) {
-                var subtitles = extractSubtitlesFromLinks(json.links);
-                return {
-                    title: source.sourceName || 'Server',
-                    streamUrl: json.links[0].link,
-                    headers: { 'Referer': ALLANIME_REFR + '/' },
-                    subtitles: subtitles
-                };
-            }
-            return null;
-        }
-        return { title: source.sourceName || 'Server', streamUrl: decoded, headers: { 'Referer': ALLANIME_REFR + '/' }, subtitles: [] };
-    } catch(e) { return null; }
+        return { show: show, title: title, keyLength: titleKey.length, score: score, index: index };
+    }).sort(function(a, b) {
+        return (a.score - b.score) || (a.keyLength - b.keyLength) || (a.index - b.index);
+    });
 }
 
 async function searchResults(keyword) {
     try {
-        var variables = { search: { query: keyword }, limit: 26, page: 1, translationType: 'sub', countryOrigin: 'ALL' };
-        var data = await allanimeGet(variables, SEARCH_HASH, HEADERS, false);
-        if (!data || !data.data || !data.data.shows || !data.data.shows.edges) return JSON.stringify([]);
-        var results = [], edges = data.data.shows.edges;
-        for (var i = 0; i < edges.length; i++) {
-            var show = edges[i];
-            if (!show.availableEpisodes || !show.availableEpisodes.sub || show.availableEpisodes.sub === 0) continue;
-            results.push({ title: show.englishName || show.name || 'Unknown', image: show.thumbnail || '', href: show._id });
+        const query = String(keyword || '').trim();
+        if (!query) return JSON.stringify([]);
+
+        // sortBy:Trending ignores the query text; Popular keeps it and gives a
+        // relevance-sane base order. Availability maps drive the SUB-only filter.
+        const data = await gql(`{shows(search:{query:${JSON.stringify(query)},sortBy:Popular},limit:26,page:1){edges{_id name englishName nativeName thumbnail availableEpisodes availableEpisodesDetail}}}`);
+        const shows = (((data || {}).shows || {}).edges) || [];
+
+        // SUB-only module: hide shows with no subbed episodes. Prefer the
+        // authoritative availableEpisodesDetail.sub list; fail open only when
+        // neither availability field is present.
+        const subShows = shows.filter(function(show) {
+            const detail = show.availableEpisodesDetail;
+            const detailSub = (detail && detail.sub) || null;
+            const countSub = (show.availableEpisodes && show.availableEpisodes.sub) || 0;
+            const knowsSub = !!detail || !!show.availableEpisodes;
+            const hasSub = (detailSub && detailSub.length > 0) || countSub > 0;
+            return !knowsSub || hasSub;
+        });
+
+        const results = [];
+        const seen = new Set();
+        rankSearchShows(subShows, query).forEach(function(item) {
+            const show = item.show;
+            const title = item.title;
+            const href = `${BASE_URL}/anime/${show._id}`;
+            if (!title || !show._id || seen.has(href)) return;
+            seen.add(href);
+            results.push({ title, image: show.thumbnail || '', href });
+        });
+
+        return JSON.stringify(results);
+    } catch (error) {
+        console.log('Search error: ' + error);
+        return JSON.stringify([]);
+    }
+}
+
+async function extractDetails(url) {
+    try {
+        const showId = extractShowId(url);
+        if (!showId) return JSON.stringify([]);
+
+        const data = await gql(`{show(_id:${JSON.stringify(showId)}){description englishName name altNames season airedStart}}`);
+        const show = (data || {}).show;
+        if (!show) return JSON.stringify([]);
+
+        const aliases = (show.altNames || [])
+            .filter(name => name && cleanText(name))
+            .map(name => cleanText(name))
+            .join(' | ') || cleanText(show.englishName || show.name || 'Unknown');
+        const airdate = (show.season && show.season.year) ? String(show.season.year) : cleanText(show.airedStart || 'Unknown');
+
+        return JSON.stringify([{
+            description: cleanText(show.description || 'No description available'),
+            aliases,
+            airdate
+        }]);
+    } catch (error) {
+        console.log('Details error: ' + error);
+        return JSON.stringify([{
+            description: 'Error loading description',
+            aliases: 'Unknown',
+            airdate: 'Unknown'
+        }]);
+    }
+}
+
+async function extractEpisodes(url) {
+    try {
+        const showId = extractShowId(url);
+        if (!showId) return JSON.stringify([]);
+
+        // SUB-only: availableEpisodesDetail.sub is the authoritative sub list.
+        const detail = await gql(`{show(_id:${JSON.stringify(showId)}){availableEpisodesDetail}}`);
+        const subList = ((((detail || {}).show || {}).availableEpisodesDetail) || {}).sub || [];
+        const subSet = new Set(subList.map(n => String(n)));
+
+        const data = await gql(`{episodeInfos(showId:${JSON.stringify(showId)},episodeNumStart:0,episodeNumEnd:999999){episodeIdNum}}`);
+        const eps = (((data || {}).episodeInfos) || []);
+
+        const episodes = eps
+            .filter(ep => ep.episodeIdNum !== undefined && ep.episodeIdNum !== null)
+            .filter(ep => !subSet.size || subSet.has(String(ep.episodeIdNum)))
+            .map(ep => ({
+                href: `${BASE_URL}/anime/${showId}/p-${ep.episodeIdNum}`,
+                number: ep.episodeIdNum
+            }))
+            .sort((a, b) => a.number - b.number);
+
+        return JSON.stringify(episodes);
+    } catch (error) {
+        console.log('Episodes error: ' + error);
+        return JSON.stringify([]);
+    }
+}
+
+async function extractStreamUrl(url) {
+    try {
+        const parsed = parseEpisodeUrl(url);
+        if (!parsed) return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
+
+        const cacheKey = String(url);
+        const cached = aaStreamCacheGet(cacheKey);
+        if (cached) return cached;
+
+        const { showId, episode } = parsed;
+        // The API's episodeString is 1-based; episodeIdNum in the URL is
+        // 0-based, and episode "0" has no sources. Clamp to >= 1.
+        const apiEpisode = String(Math.max(1, Number(episode)));
+        const keys = aaGetKeys();
+
+        // SUB-only module: single query, no inter-request spacer needed.
+        const subResult = await aaResolveTranslation(keys, showId, apiEpisode, 'sub');
+        const jobs = [subResult];
+
+        const streams = [];
+        let subtitle = '';
+        const allSubtitles = [];
+        const seenSubUrls = {};
+        jobs.forEach(result => {
+            if (!result || !result.streams || !result.streams.length) return;
+            streams.push(...result.streams);
+            if (result.allSubtitles) {
+                result.allSubtitles.forEach(function(sub) {
+                    if (!sub || !sub.url || seenSubUrls[sub.url]) return;
+                    seenSubUrls[sub.url] = true;
+                    allSubtitles.push(sub);
+                });
+            }
+            if (!subtitle && result.subtitle) subtitle = result.subtitle;
+        });
+
+        let out;
+        if (streams.length === 0) {
+            out = await aaLegacyStreams(showId, apiEpisode);
+        } else {
+            out = JSON.stringify(Object.assign({ streams }, aaSubtitleFields(allSubtitles, subtitle)));
         }
-        return JSON.stringify(results);
-    } catch(e) { return JSON.stringify([]); }
+        if (streams.length > 0) {
+            aaStreamCacheSet(cacheKey, out);
+        }
+        return out;
+    } catch (error) {
+        console.log('Stream error: ' + error);
+        return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
+    }
 }
 
-async function extractDetails(showId) {
-    try {
-        var variables = { _id: showId };
-        var data = await allanimeGet(variables, EPISODES_HASH, HEADERS, false);
-        if (!data || !data.data || !data.data.show) return JSON.stringify([{ description: 'No description available', aliases: 'N/A', airdate: 'N/A' }]);
-        var show = data.data.show;
-        var description = show.description ? show.description.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#039;/g,"'").trim() : 'No description available';
-        var year = show.airedStart && show.airedStart.year ? String(show.airedStart.year) : 'N/A';
-        var score = show.averageScore ? show.averageScore + '/100' : 'N/A';
-        return JSON.stringify([{ description: description, aliases: 'Score: ' + score, airdate: 'Year: ' + year }]);
-    } catch(e) { return JSON.stringify([{ description: 'No description available', aliases: 'N/A', airdate: 'N/A' }]); }
+/* ALLANIME STREAM FLOW */
+
+let aaStreamCache = {};
+
+
+// Emit both subtitle shapes: `subtitle` (default URL), `subtitles` (Sora's
+// flat [label,url,...] pair list) and `allSubtitles` ([{url,label,kind,headers}]
+// for Shirox-family clients).
+function aaSubtitleFields(allSubtitles, subtitle) {
+    const list = Array.isArray(allSubtitles) ? allSubtitles : [];
+    const seen = {};
+    const pairs = [];
+    list.forEach(function(sub) {
+        if (!sub || !sub.url || seen[sub.url]) return;
+        seen[sub.url] = true;
+        pairs.push(sub.label || 'Subtitle', sub.url);
+    });
+    const defaultUrl = subtitle || ((list[0] && list[0].url) || '');
+    let subtitlesOut = [];
+    if (pairs.length >= 2) subtitlesOut = pairs;
+    else if (defaultUrl) subtitlesOut = defaultUrl;
+    const headers = (list[0] && list[0].headers) || {};
+    return {
+        subtitle: defaultUrl,
+        subtitles: subtitlesOut,
+        subtitleHeaders: headers,
+        allSubtitles: list
+    };
 }
 
-async function extractEpisodes(showId) {
-    try {
-        var variables = { _id: showId };
-        var data = await allanimeGet(variables, EPISODES_HASH, HEADERS, false);
-        if (!data || !data.data || !data.data.show) return JSON.stringify([]);
-        var subEpisodes = (data.data.show.availableEpisodesDetail && data.data.show.availableEpisodesDetail.sub) || [];
-        if (!subEpisodes.length) return JSON.stringify([]);
-        var parsed = [];
-        for (var i = 0; i < subEpisodes.length; i++) { var n = parseFloat(subEpisodes[i]); if (!isNaN(n)) parsed.push(n); }
-        parsed.sort(function(a,b){return a-b;});
-        var results = [];
-        for (var j = 0; j < parsed.length; j++) results.push({ href: showId + '|' + parsed[j], number: parsed[j] });
-        return JSON.stringify(results);
-    } catch(e) { return JSON.stringify([]); }
+function aaStreamCacheGet(key) {
+    const hit = aaStreamCache[key];
+    if (hit && Date.now() - hit.ts < 300000) return hit.value;
+    return null;
 }
 
-async function extractStreamUrl(slug) {
-    try {
-        var parts = slug.split('|');
-        var showId = parts[0], epNumber = parts[1];
-        var variables = { showId: showId, translationType: 'sub', episodeString: String(epNumber) };
-        var data = await allanimeGet(variables, SOURCES_HASH, SOURCES_HEADERS, true);
-        if (!data || !data.data) return JSON.stringify({ streams: [], subtitles: [] });
+function aaStreamCacheSet(key, value) {
+    const keys = Object.keys(aaStreamCache);
+    if (keys.length > 50) aaStreamCache = {};
+    aaStreamCache[key] = { value, ts: Date.now() };
+}
 
-        var sourceUrls = [];
-        if (data.data._m && data.data.tobeparsed) {
+// Fast path: return cached keys or the bundled fallback without any network
+// request. aaLiveKeys() replaces them when the API says the token is stale.
+function aaGetKeys() {
+    const now = Date.now();
+    if (aaKeyCache.keys && now - aaKeyCache.ts < 90000) return aaKeyCache.keys;
+    return {
+        build_id: FALLBACK_KEYGEN.build_id,
+        epoch: String(FALLBACK_KEYGEN.epoch),
+        lane: FALLBACK_KEYGEN.lane,
+        key: FALLBACK_KEYGEN.key,
+        static_key: FALLBACK_KEYGEN.static_key
+    };
+}
+
+/* ---- live self-bootstrap (build 175 scheme) ------------------------------ */
+
+// Pure-JS HMAC-SHA256 over the module's existing aaSha256 (RFC 2104).
+function aaHmacSha256(key, msg) {
+    let k = key;
+    if (k.length > 64) k = aaSha256(k);
+    const ipad = new Uint8Array(64);
+    const opad = new Uint8Array(64);
+    for (let i = 0; i < 64; i++) {
+        const kb = i < k.length ? k[i] : 0;
+        ipad[i] = kb ^ 0x36;
+        opad[i] = kb ^ 0x5c;
+    }
+    const inner = aaSha256(aaConcat(ipad, msg));
+    return aaSha256(aaConcat(opad, inner));
+}
+
+function aaConcat(a, b) {
+    const out = new Uint8Array(a.length + b.length);
+    out.set(a, 0);
+    out.set(b, a.length);
+    return out;
+}
+
+// Deterministic client mask for a given build id (see block comment above).
+function aaBuildMask(buildId) {
+    const embed = new Uint8Array(32);
+    let off = 0;
+    for (let b = 0; b < AA_MASK_BLOCKS.length; b++) {
+        const blk = aaUnb64(AA_MASK_BLOCKS[b]);
+        for (let i = 0; i < blk.length && off + i < 32; i++) embed[off + i] = blk[i];
+        off += blk.length;
+    }
+    const mask = new Uint8Array(32);
+    for (let i = 0; i < 32; i++) {
+        const cc = buildId.charCodeAt(i % buildId.length) || 0;
+        const salt = cc ^ ((i * AA_SALT_MUL + AA_SALT_ADD) & 255);
+        const linear = (((i >> 3) * AA_FRAG_MUL) + ((i % 8) * AA_FRAG_ADD)) & 255;
+        mask[i] = embed[i] ^ salt ^ linear;
+    }
+    return mask;
+}
+
+async function aaBootstrapOnce(url, bootTok) {
+    const resp = await soraFetch(url, {
+        headers: {
+            'x-build-id': String(FALLBACK_KEYGEN.build_id),
+            'x-aa-boot': bootTok,
+            'Referer': 'https://' + AA_BOOT_HOST + '/',
+            'Origin': 'https://' + AA_BOOT_HOST,
+            'Accept': 'application/json, text/plain, */*',
+            'User-Agent': UA
+        }
+    });
+    if (!resp || !resp.ok) {
+        console.log('bootstrap http ' + (resp ? resp.status : 'no-response'));
+        return null;
+    }
+    const j = await resp.json();
+    if (!j || !j.partB) { console.log('bootstrap empty partB response'); return null; }
+    return j;
+}
+
+async function aaBootstrapFor(lane, epoch) {
+    try {
+        const mask = aaBuildMask(String(FALLBACK_KEYGEN.build_id));
+        const hmacKey = aaHmacSha256(mask, aaAscii(AA_BOOT_PREFIX + FALLBACK_KEYGEN.build_id));
+        // mkissa build 194: message is lane/group/epoch/buildId/host joined by "/"
+        // (verified live 2026-12-02: "k7/mkissa/5/194/mkissa.to" reproduces the
+        // app's x-aa-boot byte-for-byte). Older layouts are kept as fallbacks:
+        // 181 used buildId:group:host:epoch:lane; 179 buildId|group|lane|epoch|host;
+        // 175 buildId|group|host|epoch|lane; 189 epoch|lane|group|host|buildId.
+        const msg194 = [lane, AA_BOOT_GROUP, String(epoch), FALLBACK_KEYGEN.build_id, AA_BOOT_HOST].join('/');
+        const msg189 = [String(epoch), lane, AA_BOOT_GROUP, AA_BOOT_HOST, FALLBACK_KEYGEN.build_id].join('|');
+        const msg181 = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, AA_BOOT_HOST, String(epoch), lane].join(':');
+        const msgNew = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, lane, String(epoch), AA_BOOT_HOST].join('|');
+        const msg175 = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, AA_BOOT_HOST, String(epoch), lane].join('|');
+        const msgOld = AA_BOOT_GROUP + ':' + lane + ':' + epoch + ':' + AA_BOOT_HOST + ':' + FALLBACK_KEYGEN.build_id;
+        const url = AA_BOOTSTRAP_URL + '?buildId=' + encodeURIComponent(FALLBACK_KEYGEN.build_id) +
+            '&k=' + encodeURIComponent(lane);
+        let j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg194))));
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg189))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg181))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msgNew))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg175))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msgOld))));
+        }
+        if (!j) return null;
+        const raw = aaUnb64(j.partB);
+        if (!raw || raw.length < 32) { console.log('bootstrap short partB'); return null; }
+        const key = new Uint8Array(32);
+        for (let i = 0; i < 32; i++) key[i] = raw[i] ^ mask[i % mask.length];
+        return {
+            build_id: String(FALLBACK_KEYGEN.build_id),
+            epoch: String(j.epoch !== undefined ? j.epoch : epoch),
+            lane: (j.k && String(j.k)) || lane,
+            key: aaHex(key),
+            static_key: FALLBACK_KEYGEN.static_key
+        };
+    } catch (error) {
+        console.log('bootstrap error: ' + error);
+        return null;
+    }
+}
+
+// Refresh keys when the API rejects our aaReq token: self-bootstrap first
+// (current epoch, then previous), remote keygen repo as last resort.
+async function aaFetchRemoteKeys(lane) {
+    const now = Date.now();
+    if (aaKeyCache.keys && now - aaKeyCache.ts < 90000) return aaKeyCache.keys;
+
+    // Build 194+ epochs are yearly (365-day) periods from the Unix epoch.
+    const curEpoch = Math.floor(now / AA_EPOCH_MS);
+    const prevEpoch = (now - curEpoch * AA_EPOCH_MS < AA_DAY_MS && curEpoch > 0) ? curEpoch - 1 : curEpoch;
+    const useLane = lane || FALLBACK_KEYGEN.lane;
+    for (const ep of [curEpoch, prevEpoch]) {
+        const keys = await aaBootstrapFor(useLane, ep);
+        if (keys) {
+            console.log('self-bootstrap ok: epoch ' + keys.epoch + ', lane ' + keys.lane);
+            aaKeyCache.keys = keys;
+            aaKeyCache.ts = Date.now();
+            return keys;
+        }
+    }
+    console.log('self-bootstrap failed; trying remote keygen repo');
+    for (let i = 0; i < KEYGEN_URLS.length; i++) {
+        try {
+            const resp = await soraFetch(KEYGEN_URLS[i], {
+                headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+            });
+            if (resp) {
+                const json = await resp.json();
+                // Guard: the third-party keygen repo lags behind the live site.
+                const remoteBuild = Number(json && json.build_id);
+                const fallbackBuild = Number(FALLBACK_KEYGEN.build_id);
+                if (json && json.build_id && json.key && json.epoch !== undefined && json.lane && remoteBuild >= fallbackBuild) {
+                    const keys = {
+                        build_id: String(json.build_id),
+                        epoch: String(json.epoch),
+                        lane: String(json.lane),
+                        key: String(json.key),
+                        static_key: String(json.static_key || FALLBACK_KEYGEN.static_key)
+                    };
+                    aaKeyCache.keys = keys;
+                    aaKeyCache.ts = Date.now();
+                    return keys;
+                }
+                console.log('Remote keygen stale (build ' + (json && json.build_id) + ' < ' + fallbackBuild + '); keeping fallback');
+            }
+        } catch (error) {
+            console.log('Keygen fetch error: ' + error);
+        }
+    }
+    return null;
+}
+
+function aaSealToken(keys, qh, ts, legacyIv) {
+    const payload = '{"v":1,"ts":' + ts + ',"epoch":' + keys.epoch + ',"buildId":"' + keys.build_id + '","qh":"' + qh + '","k":"' + keys.lane + '"}';
+    // mkissa build 175-181: IV = SHA256(epoch:buildId:qh:ts:lane)[0:12] (verified
+    // against the app's MT() chunk 2026-09-25; scheme unchanged in build 181,
+    // re-verified 2026-10-22). Earlier builds: 141 used SHA256(epoch:qh:ts)
+    // (anipy style). Pass true for the legacy composition.
+    const ivBase = legacyIv
+        ? keys.epoch + ':' + qh + ':' + ts
+        : keys.epoch + ':' + keys.build_id + ':' + qh + ':' + ts + ':' + keys.lane;
+    const iv = aaSha256(aaAscii(ivBase)).slice(0, 12);
+    const sealed = aaGcmSeal(aaHexToBytes(keys.key), iv, aaAscii(payload));
+    const blob = new Uint8Array(1 + 12 + sealed.out.length + 16);
+    blob[0] = 1;
+    blob.set(iv, 1);
+    blob.set(sealed.out, 13);
+    blob.set(sealed.tag, 13 + sealed.out.length);
+    return aaB64(blob);
+}
+
+function aaBuildToken(keys, qh, ts, legacyIv) {
+    return aaSealToken(keys, qh, ts, legacyIv);
+}
+
+async function aaEpisodeQuery(keys, showId, tt, episode) {
+    const ts = Math.floor(Date.now() / 300000) * 300000;
+    const qh = aaHex(aaSha256(aaAscii(EPISODE_QUERY)));
+    const variables = { showId, translationType: tt, episodeString: String(episode) };
+    const extensions = {
+        persistedQuery: { version: 1, sha256Hash: qh },
+        aaReq: aaBuildToken(keys, qh, ts),
+        k: keys.lane
+    };
+    console.log('Episode query -> ' + API_URLS.length + ' host(s), episode ' + episode + ', type ' + tt + ', qh ' + qh.slice(0, 8));
+    let rateLimited = false;
+    for (let i = 0; i < API_URLS.length; i++) {
+        const host = API_URLS[i];
+        let json = await aaSendEpisodeRequest(host, 'GET', null, variables, extensions, keys);
+        let errMsg = (json && json.errors && json.errors[0] && json.errors[0].message) || '';
+        if (json && !json.data && errMsg.indexOf('PersistedQueryNotFound') === 0) {
+            console.log('PersistedQueryNotFound on ' + host + '; registering via POST');
+            json = await aaSendEpisodeRequest(host, 'POST', EPISODE_QUERY, variables, extensions, keys);
+            errMsg = (json && json.errors && json.errors[0] && json.errors[0].message) || '';
+        }
+        if (!json || typeof json !== 'object') continue;
+        const hasTbp = !!(json.data && json.data.tobeparsed);
+        const dataKeys = (json.data && typeof json.data === 'object') ? Object.keys(json.data).join(',') : 'none';
+        console.log('Episode response from ' + host + ': tbp=' + hasTbp + ' err=' + (errMsg || '-').slice(0, 80) + ' data=' + dataKeys);
+        if (errMsg.indexOf('Too many requests') === 0) {
+            rateLimited = true;
+            if (typeof setTimeout !== 'function') {
+                console.log('Episode rate limited on ' + host + ' (no timers in runtime); skipping immediate retry');
+                continue;
+            }
+            const m = errMsg.match(/(\d+)\s*seconds/);
+            const waitSec = m ? parseInt(m[1], 10) : 2;
+            console.log('Episode rate limited on ' + host + '; waiting ' + waitSec + 's then retrying');
+            await timerSafe(waitSec * 1000 + 500);
+            // Retry same host once
+            let retryJson = await aaSendEpisodeRequest(host, 'GET', null, variables, extensions, keys);
+            let retryErr = (retryJson && retryJson.errors && retryJson.errors[0] && retryJson.errors[0].message) || '';
+            if (retryJson && retryJson.data && retryJson.data.tobeparsed) return retryJson;
+            if (retryErr.indexOf('AA_CRYPTO') === 0) return retryJson;
+            // If retry still rate limited, try next host
+            if (retryErr.indexOf('Too many requests') === 0 || retryErr.indexOf('NEED_CAPTCHA') === 0) {
+                console.log('Retry still rate limited on ' + host + '; trying next host');
+                continue;
+            }
+            if (retryJson && retryJson.data && retryJson.data.episode) return retryJson;
+            continue;
+        }
+        if (errMsg.indexOf('NEED_CAPTCHA') === 0) {
+            rateLimited = true;
+            // Do not immediately burst a second legacy-IV request on the same
+            // host — that trips the shared per-IP rate limiter across hosts.
+            console.log('Episode NEED_CAPTCHA on ' + host + '; trying next host');
+            continue;
+        }
+        if (errMsg.indexOf('AA_CRYPTO') === 0) {
+            // Let the caller handle crypto refresh
+            return json;
+        }
+        if (hasTbp || (json.data && json.data.episode)) return json;
+        // No tobeparsed and no episode — try next host
+        continue;
+    }
+    if (rateLimited) {
+        console.log('All episode hosts rate limited');
+    }
+    return null;
+}
+
+async function aaSendEpisodeRequest(host, method, query, variables, extensions, keys) {
+    const headers = aaEpisodeHeaders(keys, host);
+    const url = host + '?variables=' + encodeURIComponent(JSON.stringify(variables)) + '&extensions=' + encodeURIComponent(JSON.stringify(extensions));
+    let resp = null;
+    try {
+        if (method === 'POST') {
+            resp = await soraFetch(url, {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ query: query, variables: variables, extensions: extensions })
+            });
+        } else {
+            resp = await soraFetch(url, {
+                method: 'GET',
+                headers: headers
+            });
+        }
+    } catch (err) {
+        console.log('Episode ' + method + ' to ' + host + ' threw: ' + err);
+        return null;
+    }
+    if (!resp) {
+        console.log('Episode ' + method + ' to ' + host + ' failed: no response');
+        return null;
+    }
+    try {
+        const text = await resp.text();
+        if (typeof text === 'string' && text.length && text[0] !== '{') {
+            console.log('Episode ' + method + ' to ' + host + ' raw: ' + String(text).slice(0, 90));
+        }
+        return JSON.parse(text);
+    } catch (errText) {
+        console.log('Episode ' + method + ' to ' + host + ' parse error: ' + errText);
+        return null;
+    }
+}
+
+function aaEpisodeHeaders(keys, host) {
+    const isMkissa = host && host.indexOf('mkissa.net') !== -1;
+    const origin = isMkissa ? 'https://mkissa.to' : 'https://allmanga.to';
+    return {
+        'Content-Type': 'application/json',
+        'Referer': origin + '/',
+        'Origin': origin,
+        'x-build-id': keys.build_id,
+        'Accept': 'application/json, text/plain, */*',
+        'User-Agent': UA
+    };
+}
+
+async function aaResolveTranslation(keys, showId, episode, tt) {
+    let json = await aaEpisodeQuery(keys, showId, tt, episode);
+    if (aaIsCryptoStale(json)) {
+        const fresh = await aaFetchRemoteKeys(keys.lane);
+        if (fresh) {
+            console.log('aaReq stale for ' + tt + '; refreshed keygen, retrying');
+            keys = fresh;
+            json = await aaEpisodeQuery(keys, showId, tt, episode);
+        }
+    }
+    let parsed = aaParseEpisodeResponse(json, keys);
+    if (!parsed && json && json.data && json.data.tobeparsed) {
+        // Response present but decryption failed — the epoch probably rotated
+        // mid-session. Re-bootstrap and retry once (mirrors the site's rk()).
+        console.log('tobeparsed decrypt failed for ' + tt + '; re-bootstrapping');
+        const fresh = await aaFetchRemoteKeys(keys.lane);
+        if (fresh) {
+            keys = fresh;
+            json = await aaEpisodeQuery(keys, showId, tt, episode);
+            parsed = aaParseEpisodeResponse(json, keys);
+        }
+    }
+    if (!parsed) {
+        console.log('No sources for ' + tt + ' (encrypted episode query failed)');
+        return { streams: [], subtitle: '' };
+    }
+    console.log('Decrypted sources for ' + tt);
+    return aaResolveSources(parsed, tt);
+}
+
+function aaIsCryptoStale(json) {
+    const msg = (json && json.errors && json.errors[0] && json.errors[0].message) || '';
+    return msg.indexOf('AA_CRYPTO_STALE') === 0 || msg.indexOf('AA_CRYPTO_MISSING') === 0 || msg.indexOf('AA_CRYPTO_EXPIRED') === 0;
+}
+
+function aaParseEpisodeResponse(json, keys) {
+    if (!json || !json.data || !json.data.tobeparsed) return null;
+    const msg = (json.errors && json.errors[0] && json.errors[0].message) || '';
+    if (msg) console.log('Episode query warning: ' + msg.slice(0, 80));
+    return aaDecrypt(keys, json.data.tobeparsed);
+}
+
+function aaDecrypt(keys, tobeparsed) {
+    const raw = aaUnb64(tobeparsed);
+    if (!raw || raw.length < 30) return null;
+    const iv = raw.slice(1, 13);
+    const ct = raw.slice(13, raw.length - 16);
+    const tag = raw.slice(raw.length - 16);
+    const attempts = [aaHexToBytes(keys.key), aaAscii(keys.static_key)];
+    for (let i = 0; i < attempts.length; i++) {
+        const plain = aaGcmOpen(attempts[i], iv, ct, tag);
+        if (plain) {
             try {
-                var decrypted = decodeTobeparsed(data.data.tobeparsed, null);
-                var parsed = JSON.parse(decrypted);
-                sourceUrls = (parsed && parsed.episode && parsed.episode.sourceUrls) || [];
-            } catch(e) {}
-        } else if (data.data.episode && data.data.episode.sourceUrls) {
-            sourceUrls = data.data.episode.sourceUrls;
+                return JSON.parse(aaUtf8ToStr(plain));
+            } catch (error) {
+                return null;
+            }
+        }
+    }
+    return null;
+}
+
+async function aaResolveSources(parsed, tt) {
+    const sources = (parsed.episode && parsed.episode.sourceUrls) || [];
+    const cdn = [];
+    const iframes = [];
+    sources.forEach(s => {
+        if (!s || !s.sourceName || typeof s.sourceUrl !== 'string') return;
+        if (s.sourceUrl.indexOf('--') === 0) {
+            cdn.push(s);
+        } else if (/^https?:\/\//i.test(s.sourceUrl)) {
+            iframes.push(s);
+        }
+    });
+
+    const orderedCdn = aaOrderByPreference(cdn, SOURCE_PRIORITY);
+    const orderedIframes = aaOrderByPreference(iframes, ['Ok', 'Mp4', 'Yt-mp4', 'Uni', 'Fm-Hls', 'Vn-Hls', 'Ss-Hls', 'Sl-mp4', 'S-Mp4', 'Luf-Mp4', 'Uv-mp4', 'Default', 'Ak']).slice(0, 6);
+
+    // Clock endpoints can hang; collect all with timeout and prefer a result that has subtitles.
+    const clockResults = await Promise.all(orderedCdn.map(src =>
+        timedFallback(aaFetchClockSource(src, tt), 8000, { streams: [], subtitle: '' })
+    ));
+    // Prefer a clock result with both streams and subtitles, else any with streams
+    let bestClock = clockResults.find(r => r.streams.length && r.subtitle) || clockResults.find(r => r.streams.length);
+    if (bestClock) {
+        // If we have a clock result with subs, return it immediately (don't wait for iframes)
+        if (bestClock.subtitle) return mediaOnly(bestClock);
+        // Otherwise keep it as candidate but also race iframes
+    }
+    const iframeResults = await Promise.all(orderedIframes.map(src =>
+        timedFallback(
+            resolveIframeSource(src.sourceUrl, src.sourceName, tt)
+                .then(r => ({ streams: (r && r.streamUrl) ? [r] : [], subtitle: (r && r.subtitle) || '' }))
+                .catch(error => {
+                    console.log('Iframe source ' + (src.sourceName || '?') + ' error: ' + error);
+                    return { streams: [], subtitle: '' };
+                }),
+            8000, { streams: [], subtitle: '' }
+        )
+    ));
+    let bestIframe = iframeResults.find(r => r.streams.length && r.subtitle) || iframeResults.find(r => r.streams.length);
+    // Return the best with subs, else the first with streams, else empty
+    // Drop non-media placeholders (e.g. dead /apiak/sk.json JSON endpoints or
+    // embed-host root URLs) so the app never receives an unplayable "stream".
+    function mediaOnly(result) {
+        if (!result) return result;
+        result.streams = (result.streams || []).filter(s => s && isValidMediaUrl(s.streamUrl));
+        return result.streams.length ? result : { streams: [], subtitle: '' };
+    }
+    if (bestClock && bestClock.streams.length && bestClock.subtitle) return mediaOnly(bestClock);
+    if (bestIframe && bestIframe.streams.length && bestIframe.subtitle) return mediaOnly(bestIframe);
+    if (bestClock && bestClock.streams.length) return mediaOnly(bestClock);
+    if (bestIframe && bestIframe.streams.length) return mediaOnly(bestIframe);
+    return { streams: [], subtitle: '' };
+}
+
+function aaOrderByPreference(items, priority) {
+    const ordered = [];
+    priority.forEach(name => {
+        items.filter(s => s.sourceName === name).forEach(h => ordered.push(h));
+    });
+    items.forEach(s => {
+        if (priority.indexOf(s.sourceName) < 0) ordered.push(s);
+    });
+    return ordered;
+}
+
+// Resolves with the first task result that contains streams; resolves with an
+// empty result once every task settled without streams.
+function aaRaceSuccess(tasks) {
+    return new Promise(resolve => {
+        if (!tasks.length) {
+            resolve({ streams: [], subtitle: '' });
+            return;
+        }
+        let pending = tasks.length;
+        let done = false;
+        tasks.forEach(p => {
+            Promise.resolve(p).then(r => {
+                if (done) return;
+                if (r && r.streams && r.streams.length) {
+                    done = true;
+                    resolve(r);
+                } else if (--pending === 0) {
+                    done = true;
+                    resolve({ streams: [], subtitle: '' });
+                }
+            }).catch(() => {
+                if (done) return;
+                if (--pending === 0) {
+                    done = true;
+                    resolve({ streams: [], subtitle: '' });
+                }
+            });
+        });
+    });
+}
+
+async function aaFetchClockSource(src, tt) {
+    const out = { streams: [], subtitle: '', allSubtitles: [] };
+    try {
+        const clockUrl = CLOCK_BASE + aaXor56(src.sourceUrl.slice(2)).replace('clock', 'clock.json');
+        const resp = await soraFetch(clockUrl, {
+            headers: { 'Referer': CLOCK_BASE + '/', 'User-Agent': UA }
+        });
+        if (!resp) {
+            console.log('Clock source ' + (src.sourceName || '?') + ': no response');
+            return out;
+        }
+        const json = await resp.json();
+        const links = (json && json.links) || [];
+        if (!links.length) {
+            console.log('Clock source ' + (src.sourceName || '?') + ': no links');
+            return out;
         }
 
-        if (!sourceUrls.length) return JSON.stringify({ streams: [], subtitles: [] });
+        links.forEach(l => {
+            if (!l || !l.link) return;
+            // The clock API sometimes returns a dead API endpoint (e.g.
+            // /apiak/sk.json?sr=...) instead of media; keep only real files.
+            if (!isValidMediaUrl(l.link)) {
+                console.log('Clock link is not media: ' + String(l.link).slice(0, 90));
+                return;
+            }
+            const res = l.resolution || (l.hls ? 'HLS' : 'MP4');
+            out.streams.push({
+                title: tt.toUpperCase() + ' ' + (src.sourceName || 'Source') + (res ? ' ' + res : ''),
+                streamUrl: l.link,
+                headers: {
+                    'Referer': (l.headers && l.headers.Referer) || CLOCK_BASE + '/',
+                    'User-Agent': UA
+                }
+            });
+            // Collect every subtitle track (skipping thumbnail/preview tracks)
+            // so Sora (subtitles) and Shirox (allSubtitles) both get the full set.
+            if (l.subtitles && l.subtitles.length) {
+                l.subtitles.forEach(function(sub) {
+                    if (!sub || !sub.src) return;
+                    const kind = String(sub.kind || 'captions').toLowerCase();
+                    if (kind === 'thumbnails') return;
+                    if (out.allSubtitles.some(function(x) { return x.url === sub.src; })) return;
+                    out.allSubtitles.push({
+                        url: sub.src,
+                        label: sub.label || sub.lang || sub.srclang || 'Subtitle',
+                        kind: kind,
+                        headers: { 'Referer': CLOCK_BASE + '/', 'User-Agent': UA }
+                    });
+                });
+                if (!out.subtitle && out.allSubtitles.length) out.subtitle = out.allSubtitles[0].url;
+            }
+        });
+    } catch (error) {
+        console.log('Clock source ' + (src.sourceName || '?') + ' error: ' + error);
+    }
+    return out;
+}
 
-        var validSources = [], seenUrls = {};
-        for (var i = 0; i < sourceUrls.length; i++) {
-            var src = sourceUrls[i];
-            if (!src.sourceUrl) continue;
-            if (src.sourceUrl.indexOf('--') !== 0) continue;
-            if (seenUrls[src.sourceUrl]) continue;
-            seenUrls[src.sourceUrl] = true;
-            validSources.push(src);
+async function resolveIframeSource(embedUrl, sourceName, tt) {
+    const direct = extractDirectMediaUrl(embedUrl);
+    if (direct) {
+        return {
+            title: tt.toUpperCase() + ' ' + (sourceName || 'Source'),
+            streamUrl: direct,
+            headers: { 'Referer': embedUrl, 'User-Agent': UA }
+        };
+    }
+
+    if (/mp4upload\.com/i.test(embedUrl)) {
+        return await resolveMp4Upload(embedUrl, sourceName, tt);
+    }
+
+    if (/ok\.ru\/videoembed\//i.test(embedUrl)) {
+        return await resolveOkRu(embedUrl, sourceName, tt);
+    }
+
+    return await resolveGenericIframe(embedUrl, sourceName, tt);
+}
+
+async function resolveOkRu(embedUrl, sourceName, tt) {
+    const resp = await soraFetch(embedUrl, {
+        headers: { 'Referer': 'https://allmanga.to/', 'User-Agent': UA }
+    });
+    if (!resp) return null;
+    const html = await resp.text();
+    const optsMatch = html.match(/data-options="([\s\S]*?)"/);
+    if (!optsMatch) return null;
+    let opts = null;
+    try {
+        opts = JSON.parse(optsMatch[1].replace(/&quot;/g, '"'));
+    } catch (e) {
+        return null;
+    }
+    const flashvars = opts && opts.flashvars;
+    if (!flashvars || !flashvars.metadata) return null;
+    let meta = null;
+    try {
+        meta = JSON.parse(flashvars.metadata);
+    } catch (e) {
+        return null;
+    }
+    const movie = meta && meta.movie;
+    if (!movie) return null;
+    let url = movie.ondemandHls || '';
+    if (!url && movie.videos && movie.videos.length && movie.videos[0].url) {
+        url = movie.videos[0].url;
+    }
+    if (!url || !/^https?:\/\//i.test(url)) return null;
+    return {
+        title: tt.toUpperCase() + ' ' + (sourceName || 'Ok'),
+        streamUrl: url,
+        headers: { 'Referer': embedUrl, 'User-Agent': UA }
+    };
+}
+
+async function resolveMp4Upload(embedUrl, sourceName, tt) {
+    const resp = await soraFetch(embedUrl, {
+        headers: { 'Referer': 'https://allmanga.to/', 'User-Agent': UA }
+    });
+    if (!resp) return null;
+    const html = await resp.text();
+    if (/video removed|has left the building|This video has/i.test(html)) {
+        console.log('Mp4Upload source removed: ' + embedUrl);
+        return null;
+    }
+    let m = html.match(/src\s*:\s*["'](https?:\/\/[^"']+\.mp4[^"']*)["']/i)
+        || html.match(/["']?file["']?\s*[:=]\s*["'](https?:\/\/[^"']+\.mp4[^"']*)["']/i)
+        || html.match(/(https?:\/\/[^\s"'<>]+\/[^\s"'<>]*\.mp4[^\s"'<>]*)/i);
+    if (!m || !isValidMediaUrl(m[1])) return null;
+    return {
+        title: tt.toUpperCase() + ' ' + (sourceName || 'Mp4Upload'),
+        streamUrl: m[1],
+        headers: { 'Referer': embedUrl, 'Origin': 'https://www.mp4upload.com', 'User-Agent': UA }
+    };
+}
+
+async function resolveGenericIframe(embedUrl, sourceName, tt) {
+    const resp = await soraFetch(embedUrl, {
+        headers: { 'Referer': 'https://allmanga.to/', 'User-Agent': UA }
+    });
+    if (!resp) return null;
+    const html = await resp.text();
+
+    let m = html.match(/["']?file["']?\s*[:=]\s*["'](https?:\/\/[^"']+\.(?:m3u8|mp4)[^"']*)["']/i)
+        || html.match(/sources\s*:\s*\[\s*\{[^}]*file\s*:\s*["'](https?:\/\/[^"']+\.(?:m3u8|mp4)[^"']*)["']/i)
+        || html.match(/(https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*)/i);
+
+    if (!m) {
+        const packed = html.match(/<script[^>]*>\s*(eval\(function\(p,a,c,k,e,d[\s\S]*?)<\/script>/i);
+        if (packed) {
+            try {
+                const unpacked = unpack(packed[1]);
+                m = unpacked.match(/["']?file["']?\s*[:=]\s*["'](https?:\/\/[^"']+\.(?:m3u8|mp4)[^"']*)["']/i)
+                    || unpacked.match(/(https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*)/i);
+            } catch (e) {
+                // ignore unpack errors
+            }
         }
+    }
 
-        var promises = [];
-        for (var i = 0; i < validSources.length; i++) promises.push(resolveStreamUrl(validSources[i]));
-        var results = await Promise.all(promises);
+    if (!m) return null;
+    const mediaUrl = m[1];
+    if (!isValidMediaUrl(mediaUrl)) return null;
+    return {
+        title: tt.toUpperCase() + ' ' + (sourceName || 'Source'),
+        streamUrl: mediaUrl,
+        headers: { 'Referer': embedUrl, 'User-Agent': UA }
+    };
+}
 
-        var streams = [], subtitles = [], seenSubUrls = {};
-        for (var i = 0; i < results.length; i++) {
-            if (!results[i]) continue;
-            streams.push({ title: results[i].title, streamUrl: results[i].streamUrl, headers: results[i].headers });
-            if (results[i].subtitles && results[i].subtitles.length) {
-                for (var s = 0; s < results[i].subtitles.length; s++) {
-                    var sub = results[i].subtitles[s];
-                    if (sub.url && !seenSubUrls[sub.url]) {
-                        seenSubUrls[sub.url] = true;
-                        subtitles.push(sub);
-                    }
+function isValidMediaUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    if (!/^https?:\/\//i.test(url)) return false;
+    if (/[\s"'<>]/.test(url)) return false;
+    if (/&quot;|&amp;lt;|%22/i.test(url)) return false;
+    // Require a path segment ending in the extension. Without the slash
+    // requirement a hostname such as www.mp4upload.com matched ".mp4".
+    return /^https?:\/\/[^/]+\/[^\s"'<>]*\.(m3u8|mp4)([?#]|$)/i.test(url);
+}
+
+function extractDirectMediaUrl(url) {
+    if (/\.(?:m3u8|mp4)(?:[?#][^\s"'<>]*)?$/i.test(url)) return url;
+    return '';
+}
+
+async function aaLegacyStreams(showId, episode) {
+    try {
+        const data = await gql(`{episodeInfos(showId:${JSON.stringify(showId)},episodeNumStart:${episode},episodeNumEnd:${episode}){episodeIdNum vidInforssub vidInforsdub vidInforsraw}}`);
+        const eps = (((data || {}).episodeInfos) || []);
+        const ep = eps.find(e => String(e.episodeIdNum) === String(episode)) || eps[0];
+        if (!ep) return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
+
+        // The vidPath fallback (e.g. /data2/media9/.../sub/1.mp4) now returns HTML Error Page
+        // (verified 2026-08-28 for One Piece and Bocchi) — do not return dead CDN URLs.
+        // Only return the legacy streams if the API is not rate-limited with NEED_CAPTCHA.
+        // If we reach here via NEED_CAPTCHA, the caller should have already returned 0 streams.
+        // For now, return 0 to avoid the app's JSON/HLS parser hitting HTML.
+        console.log('Legacy streams: vidPath fallback is dead (returns HTML), returning 0 to avoid JSON/HLS errors');
+        return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
+    } catch (error) {
+        console.log('Legacy stream error: ' + error);
+        return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
+    }
+}
+
+/* PURE-JS CRYPTO (SHA-256 + AES-256-GCM) FOR SORA'S JAVASCRIPCORE SANDBOX */
+
+const aaSbox = [
+0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+];
+
+const aaRcon = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
+
+function aaKeyExpansion(key) {
+    const Nk = key.length / 4;
+    const Nr = Nk + 6;
+    const w = new Uint32Array(4 * (Nr + 1));
+    for (let i = 0; i < Nk; i++) {
+        w[i] = (key[4 * i] << 24) | (key[4 * i + 1] << 16) | (key[4 * i + 2] << 8) | key[4 * i + 3];
+    }
+    for (let i = Nk; i < 4 * (Nr + 1); i++) {
+        let temp = w[i - 1];
+        if (i % Nk === 0) {
+            temp = ((temp << 8) | (temp >>> 24)) >>> 0;
+            const b0 = (temp >>> 24) & 0xff, b1 = (temp >>> 16) & 0xff, b2 = (temp >>> 8) & 0xff, b3 = temp & 0xff;
+            temp = ((aaSbox[b0] << 24) | (aaSbox[b1] << 16) | (aaSbox[b2] << 8) | aaSbox[b3]) ^ (aaRcon[(i / Nk) - 1] << 24);
+        } else if (Nk > 6 && i % Nk === 4) {
+            const b0 = (temp >>> 24) & 0xff, b1 = (temp >>> 16) & 0xff, b2 = (temp >>> 8) & 0xff, b3 = temp & 0xff;
+            temp = (aaSbox[b0] << 24) | (aaSbox[b1] << 16) | (aaSbox[b2] << 8) | aaSbox[b3];
+        }
+        w[i] = (w[i - Nk] ^ temp) >>> 0;
+    }
+    const rk = new Uint8Array(4 * (Nr + 1) * 4);
+    for (let i = 0; i < w.length; i++) {
+        rk[4 * i] = (w[i] >>> 24) & 0xff;
+        rk[4 * i + 1] = (w[i] >>> 16) & 0xff;
+        rk[4 * i + 2] = (w[i] >>> 8) & 0xff;
+        rk[4 * i + 3] = w[i] & 0xff;
+    }
+    return rk;
+}
+
+function aaEncryptBlock(key, block) {
+    const Nr = key.length / 16 - 1;
+    const s = block.slice();
+    for (let i = 0; i < 16; i++) s[i] ^= key[i];
+    for (let round = 1; round < Nr; round++) {
+        for (let i = 0; i < 16; i++) s[i] = aaSbox[s[i]];
+        const t = s.slice();
+        s[0] = t[0]; s[4] = t[4]; s[8] = t[8]; s[12] = t[12];
+        s[1] = t[5]; s[5] = t[9]; s[9] = t[13]; s[13] = t[1];
+        s[2] = t[10]; s[6] = t[14]; s[10] = t[2]; s[14] = t[6];
+        s[3] = t[15]; s[7] = t[3]; s[11] = t[7]; s[15] = t[11];
+        aaMixColumns(s);
+        for (let i = 0; i < 16; i++) s[i] ^= key[round * 16 + i];
+    }
+    for (let i = 0; i < 16; i++) s[i] = aaSbox[s[i]];
+    const t = s.slice();
+    s[0] = t[0]; s[4] = t[4]; s[8] = t[8]; s[12] = t[12];
+    s[1] = t[5]; s[5] = t[9]; s[9] = t[13]; s[13] = t[1];
+    s[2] = t[10]; s[6] = t[14]; s[10] = t[2]; s[14] = t[6];
+    s[3] = t[15]; s[7] = t[3]; s[11] = t[7]; s[15] = t[11];
+    for (let i = 0; i < 16; i++) s[i] ^= key[Nr * 16 + i];
+    return s;
+}
+
+function aaGmul(a, b) {
+    let p = 0;
+    for (let i = 0; i < 8; i++) {
+        if (b & 1) p ^= a;
+        const hi = a & 0x80;
+        a = (a << 1) & 0xff;
+        if (hi) a ^= 0x1b;
+        b >>= 1;
+    }
+    return p;
+}
+
+function aaMixColumns(s) {
+    for (let c = 0; c < 4; c++) {
+        const i = c * 4;
+        const a0 = s[i], a1 = s[i + 1], a2 = s[i + 2], a3 = s[i + 3];
+        s[i] = aaGmul(a0, 2) ^ aaGmul(a1, 3) ^ a2 ^ a3;
+        s[i + 1] = a0 ^ aaGmul(a1, 2) ^ aaGmul(a2, 3) ^ a3;
+        s[i + 2] = a0 ^ a1 ^ aaGmul(a2, 2) ^ aaGmul(a3, 3);
+        s[i + 3] = aaGmul(a0, 3) ^ a1 ^ a2 ^ aaGmul(a3, 2);
+    }
+}
+
+function aaGfMul128(x, y) {
+    const z = new Uint8Array(16);
+    const v = y.slice();
+    const R = [0xe1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < 128; i++) {
+        if (x[i >> 3] & (0x80 >> (i & 7))) {
+            for (let j = 0; j < 16; j++) z[j] ^= v[j];
+        }
+        const lsb = v[15] & 1;
+        for (let j = 15; j > 0; j--) v[j] = ((v[j] >>> 1) | ((v[j - 1] & 1) << 7)) & 0xff;
+        v[0] = (v[0] >>> 1);
+        if (lsb) for (let j = 0; j < 16; j++) v[j] ^= R[j];
+    }
+    for (let j = 0; j < 16; j++) x[j] = z[j];
+}
+
+function aaGhash(H, data) {
+    const y = new Uint8Array(16);
+    for (let i = 0; i < data.length; i += 16) {
+        for (let j = 0; j < 16; j++) y[j] ^= (i + j < data.length) ? data[i + j] : 0;
+        aaGfMul128(y, H);
+    }
+    return y;
+}
+
+function aaInc32(block) {
+    let t = (block[15] + 1) & 0xff;
+    block[15] = t;
+    if (t === 0) {
+        t = (block[14] + 1) & 0xff; block[14] = t;
+        if (t === 0) {
+            t = (block[13] + 1) & 0xff; block[13] = t;
+            if (t === 0) { block[12] = (block[12] + 1) & 0xff; }
+        }
+    }
+    return block;
+}
+
+function aaGcmSeal(key, iv, plaintext) {
+    const rk = aaKeyExpansion(key);
+    const H = aaEncryptBlock(rk, new Uint8Array(16));
+    const J0 = new Uint8Array(16);
+    J0.set(iv.slice(0, 12));
+    J0[15] = 1;
+    const counter = J0.slice();
+    aaInc32(counter);
+    const out = new Uint8Array(plaintext.length);
+    for (let i = 0; i < plaintext.length; i += 16) {
+        const ks = aaEncryptBlock(rk, counter);
+        aaInc32(counter);
+        for (let j = 0; j < 16 && i + j < plaintext.length; j++) out[i + j] = plaintext[i + j] ^ ks[j];
+    }
+    const padded = Math.ceil(out.length / 16) * 16;
+    const full = new Uint8Array(padded + 16);
+    full.set(out);
+    const dv = new DataView(full.buffer);
+    dv.setUint32(full.length - 4, out.length * 8, false);
+    const S = aaGhash(H, full);
+    const EKJ0 = aaEncryptBlock(rk, J0);
+    const tag = new Uint8Array(16);
+    for (let i = 0; i < 16; i++) tag[i] = S[i] ^ EKJ0[i];
+    return { out, tag };
+}
+
+function aaGcmOpen(key, iv, ciphertext, tag) {
+    const rk = aaKeyExpansion(key);
+    const H = aaEncryptBlock(rk, new Uint8Array(16));
+    const J0 = new Uint8Array(16);
+    J0.set(iv.slice(0, 12));
+    J0[15] = 1;
+    const counter = J0.slice();
+    aaInc32(counter);
+    const out = new Uint8Array(ciphertext.length);
+    for (let i = 0; i < ciphertext.length; i += 16) {
+        const ks = aaEncryptBlock(rk, counter);
+        aaInc32(counter);
+        for (let j = 0; j < 16 && i + j < ciphertext.length; j++) out[i + j] = ciphertext[i + j] ^ ks[j];
+    }
+    const padded = Math.ceil(ciphertext.length / 16) * 16;
+    const full = new Uint8Array(padded + 16);
+    full.set(ciphertext);
+    const dv = new DataView(full.buffer);
+    dv.setUint32(full.length - 4, ciphertext.length * 8, false);
+    const S = aaGhash(H, full);
+    const EKJ0 = aaEncryptBlock(rk, J0);
+    for (let i = 0; i < 16; i++) {
+        if ((S[i] ^ EKJ0[i]) !== tag[i]) return null;
+    }
+    return out;
+}
+
+const aaK256 = [
+0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+];
+
+function aaRotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+
+function aaSha256(bytes) {
+    const H0 = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const l = bytes.length;
+    const m = new Uint8Array((((l + 8) >> 6) + 1) << 6);
+    m.set(bytes);
+    m[l] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(m.length - 8, 0, false);
+    dv.setUint32(m.length - 4, l * 8, false);
+    const w = new Int32Array(64);
+    const H = H0.slice();
+    for (let i = 0; i < m.length; i += 64) {
+        for (let t = 0; t < 16; t++) w[t] = dv.getInt32(i + t * 4, false);
+        for (let t = 16; t < 64; t++) {
+            const s0 = aaRotr(w[t - 15], 7) ^ aaRotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+            const s1 = aaRotr(w[t - 2], 17) ^ aaRotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+            w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+        }
+        let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+        for (let t = 0; t < 64; t++) {
+            const S1 = aaRotr(e, 6) ^ aaRotr(e, 11) ^ aaRotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + aaK256[t] + w[t]) | 0;
+            const S0 = aaRotr(a, 2) ^ aaRotr(a, 13) ^ aaRotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) | 0;
+            h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+        }
+        H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+        H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    const out = new Uint8Array(32);
+    for (let i = 0; i < 8; i++) {
+        out[i * 4] = (H[i] >>> 24) & 0xff;
+        out[i * 4 + 1] = (H[i] >>> 16) & 0xff;
+        out[i * 4 + 2] = (H[i] >>> 8) & 0xff;
+        out[i * 4 + 3] = H[i] & 0xff;
+    }
+    return out;
+}
+
+/* BYTE / STRING HELPERS */
+
+function aaAscii(str) {
+    const s = String(str);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0xff;
+    return out;
+}
+
+const AA_B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function aaB64(bytes) {
+    // Pure-JS base64: Sora's btoa() UTF-8-mangles bytes >= 0x80, corrupting tokens.
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+        const b0 = bytes[i];
+        const b1 = (i + 1 < bytes.length) ? bytes[i + 1] : 0;
+        const b2 = (i + 2 < bytes.length) ? bytes[i + 2] : 0;
+        out += AA_B64_CHARS[b0 >> 2];
+        out += AA_B64_CHARS[((b0 & 3) << 4) | (b1 >> 4)];
+        out += (i + 1 < bytes.length) ? AA_B64_CHARS[((b1 & 15) << 2) | (b2 >> 6)] : '=';
+        out += (i + 2 < bytes.length) ? AA_B64_CHARS[b2 & 63] : '=';
+    }
+    return out;
+}
+
+function aaUnb64(str) {
+    // Pure-JS base64 decode: avoids atob() binary-string issues in JavaScriptCore.
+    const s = String(str).replace(/=+$/, '');
+    const out = [];
+    let buf = 0, bits = 0;
+    for (let i = 0; i < s.length; i++) {
+        const v = AA_B64_CHARS.indexOf(s[i]);
+        if (v < 0) continue;
+        buf = (buf << 6) | v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out.push((buf >>> bits) & 0xff);
+            buf = buf & ((1 << bits) - 1);
+        }
+    }
+    return new Uint8Array(out);
+}
+
+function aaHexToBytes(hex) {
+    const h = String(hex || '');
+    const out = new Uint8Array(Math.floor(h.length / 2));
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16);
+    return out;
+}
+
+function aaHex(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += ('0' + bytes[i].toString(16)).slice(-2);
+    return out;
+}
+
+function aaUtf8ToStr(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) {
+        const b = bytes[i];
+        if (b < 0x80) {
+            out += String.fromCharCode(b);
+        } else if ((b & 0xe0) === 0xc0 && i + 1 < bytes.length) {
+            out += String.fromCharCode(((b & 0x1f) << 6) | (bytes[i + 1] & 0x3f));
+            i += 1;
+        } else if ((b & 0xf0) === 0xe0 && i + 2 < bytes.length) {
+            out += String.fromCharCode(((b & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f));
+            i += 2;
+        } else if ((b & 0xf8) === 0xf0 && i + 3 < bytes.length) {
+            const cp = ((b & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f);
+            if (cp > 0xffff) {
+                const v = cp - 0x10000;
+                out += String.fromCharCode(0xd800 + (v >> 10), 0xdc00 + (v & 0x3ff));
+            } else {
+                out += String.fromCharCode(cp);
+            }
+            i += 3;
+        }
+    }
+    return out;
+}
+
+function aaXor56(hex) {
+    const s = String(hex || '');
+    let out = '';
+    for (let i = 0; i + 1 < s.length; i += 2) {
+        out += String.fromCharCode(parseInt(s.substr(i, 2), 16) ^ 56);
+    }
+    return out;
+}
+
+/* HELPERS */
+
+async function gql(query) {
+    for (let i = 0; i < API_URLS.length; i++) {
+        const response = await soraFetch(API_URLS[i], {
+            method: 'POST',
+            headers: API_HEADERS,
+            body: JSON.stringify({ query })
+        });
+        if (!response) continue;
+        try {
+            const json = await response.json();
+            if (json && json.data) return json.data;
+        } catch (error) {
+            continue;
+        }
+    }
+    return null;
+}
+
+async function soraFetch(url, options) {
+    const opts = options || {};
+    const method = opts.method || 'GET';
+    const headers = opts.headers || {};
+    const body = typeof opts.body === 'undefined' ? null : opts.body;
+
+    try {
+        return await fetchv2(url, headers, method, body);
+    } catch (e) {
+        try {
+            const text = await fetch(url, {
+                method: method,
+                headers: headers,
+                body: body
+            });
+            return {
+                text: async () => text,
+                json: async () => JSON.parse(text)
+            };
+        } catch (error) {
+            console.log('soraFetch error: ' + error);
+            return null;
+        }
+    }
+}
+
+/* P.A.C.K.E.R. UNPACKER (needed for some iframe embed pages) */
+class Unbaser {
+    constructor(base) {
+        this.ALPHABET = {
+            62: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            95: "' !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~'",
+        };
+        this.dictionary = {};
+        this.base = base;
+        if (36 < base && base < 62) {
+            this.ALPHABET[base] = this.ALPHABET[base] || this.ALPHABET[62].substr(0, base);
+        }
+        if (2 <= base && base <= 36) {
+            this.unbase = (value) => parseInt(value, base);
+        } else {
+            try {
+                [...this.ALPHABET[base]].forEach((cipher, index) => {
+                    this.dictionary[cipher] = index;
+                });
+            } catch (er) {
+                throw Error("Unsupported base encoding.");
+            }
+            this.unbase = this._dictunbaser;
+        }
+    }
+    _dictunbaser(value) {
+        let ret = 0;
+        [...value].reverse().forEach((cipher, index) => {
+            ret = ret + ((Math.pow(this.base, index)) * this.dictionary[cipher]);
+        });
+        return ret;
+    }
+}
+
+function unpack(source) {
+    let { payload, symtab, radix, count } = _filterargs(source);
+    if (count != symtab.length) {
+        throw Error("Malformed p.a.c.k.e.r. symtab.");
+    }
+    let unbase;
+    try {
+        unbase = new Unbaser(radix);
+    } catch (e) {
+        throw Error("Unknown p.a.c.k.e.r. encoding.");
+    }
+    function lookup(match) {
+        const word = match;
+        let word2;
+        if (radix == 1) {
+            word2 = symtab[parseInt(word)];
+        } else {
+            word2 = symtab[unbase.unbase(word)];
+        }
+        return word2 || word;
+    }
+    source = payload.replace(/\b\w+\b/g, lookup);
+    return _replacestrings(source);
+    function _filterargs(source) {
+        const juicers = [
+            /}\('(.*)', *(\d+|\[\]), *(\d+), *'(.*)'\.split\('\|'\), *(\d+), *(.*)\)\)/,
+            /}\('(.*)', *(\d+|\[\]), *(\d+), *'(.*)'\.split\('\|'\)/,
+        ];
+        for (const juicer of juicers) {
+            const args = juicer.exec(source);
+            if (args) {
+                try {
+                    return {
+                        payload: args[1],
+                        symtab: args[4].split("|"),
+                        radix: parseInt(args[2]),
+                        count: parseInt(args[3]),
+                    };
+                } catch (ValueError) {
+                    throw Error("Corrupted p.a.c.k.e.r. data.");
                 }
             }
         }
+        throw Error("Could not make sense of p.a.c.k.e.r data (unexpected code structure)");
+    }
+    function _replacestrings(source) {
+        return source;
+    }
+}
 
-        return JSON.stringify({ streams: streams, subtitles: subtitles });
-    } catch(e) { return JSON.stringify({ streams: [], subtitles: [] }); }
+function extractShowId(url) {
+    const match = String(url || '').match(/\/anime\/([^\/?#]+)/);
+    return match ? match[1] : '';
+}
+
+function parseEpisodeUrl(url) {
+    const match = String(url || '').match(/\/anime\/([^\/?#]+)\/p-([^\/?#]+)/);
+    return match ? { showId: match[1], episode: match[2] } : null;
+}
+
+function cdnUrl(path) {
+    if (!path) return '';
+    var p = String(path).trim();
+    if (/^https?:\/\//i.test(p)) return p;
+    return CDN_BASES[0] + '/' + p.replace(/^\/+/, '');
+}
+
+function cleanText(text) {
+    return String(text || '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/?[^>]+(>|$)/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&#0?39;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\s+\n/g, '\n')
+        .replace(/\n\s+/g, '\n')
+        .trim();
 }
