@@ -5,44 +5,53 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Modules</title>
 <meta name="description" content="Shirox / Sora / Luna modules by JayGxnzalez: anime, movies, shows, manga, live. Copy a module link and paste it into the app.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23e8590c'/%3E%3Cpath d='M50 16Q55 45 84 50Q55 55 50 84Q45 55 16 50Q45 45 50 16Z' fill='white'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="apple-touch-icon-v2.png">
-<script>try{var t=localStorage.getItem("modules-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#07080b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23eef3fa'/%3E%3Cstop offset='1' stop-color='%238392a7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='url(%23g)'/%3E%3Cpath d='M50 16Q55 45 84 50Q55 55 50 84Q45 55 16 50Q45 45 50 16Z' fill='%230d1015'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon-v3.png">
 <style>
 :root{
-  --bg:#f6f7f9; --card:#ffffff; --line:#e3e6eb; --fg:#15181d; --dim:#4a535e; --faint:#626b76; --accent-ink:#c2410c;
-  --accent:#e8590c; --on-accent:#fff; --accent-bg:#fff0e6; --ok:#1a7f37; --chip:#eef1f5;
-  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
-  --toast-bg:rgba(21,24,29,.7); --toast-line:rgba(255,255,255,.14); --toast-fg:#fff; --toast-ic:#3fb950; --upd:#2f5fd0; --upd-bg:#e6edfc;
-  color-scheme:light;
-}
-/* no-JS fallback: follow the system */
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme]){
-    --bg:#0d1117; --card:#161b22; --line:#2a313b; --fg:#e6edf3; --dim:#9aa4af; --faint:#7d8590; --accent-ink:#ff8a3d;
-    --accent:#ff8a3d; --on-accent:#1f0d02; --accent-bg:#3a1f0d; --ok:#3fb950; --chip:#1f2630;
-    --shadow:none; --toast-bg:rgba(233,240,251,.68); --toast-line:rgba(255,255,255,.4); --toast-fg:#15181d; --toast-ic:#2f855a; --upd:#7aa2ff; --upd-bg:#16264d; color-scheme:dark;
-  }
-}
-/* chosen / resolved theme (set by the tiny script in <head>) */
-:root[data-theme=dark]{
-    --bg:#0d1117; --card:#161b22; --line:#2a313b; --fg:#e6edf3; --dim:#9aa4af; --faint:#7d8590; --accent-ink:#ff8a3d;
-    --accent:#ff8a3d; --on-accent:#1f0d02; --accent-bg:#3a1f0d; --ok:#3fb950; --chip:#1f2630;
-    --shadow:none; --toast-bg:rgba(233,240,251,.68); --toast-line:rgba(255,255,255,.4); --toast-fg:#15181d; --toast-ic:#2f855a; --upd:#7aa2ff; --upd-bg:#16264d; color-scheme:dark;
+  --bg:#07080b; --card:#0e1015; --line:#262c37; --fg:#e9eef5; --dim:#8f9aab; --faint:#7d8798; --ink:#c9d6e8; --accent-ink:#c9d6e8;
+  --accent:#c9d6e8; --on-accent:#0d1015; --accent-bg:#a9c4ee1f; --ok:#7ef0b8; --chip:#ffffff0d;
+  --shadow:none; --toast-bg:rgba(233,240,251,.68); --toast-line:rgba(255,255,255,.4); --toast-fg:#15181d; --toast-ic:#2f855a; --upd:#7aa2ff; --upd-bg:#16264d;
+  --k1:#fff; --k2:#e6eef9; --k3:#8fa1b8; --k4:#0b0f14; --k5:#aac2e4; --k6:#f0f4fa;
+  --btn:linear-gradient(180deg,#dadcde 0%,#c6ccd5 34%,#a1acba 60%,#94a0b1 70%,#a2b1c8 86%,#c8ced8 100%);
+  --satin:linear-gradient(165deg,#eef3fa,#9dacbf 68%,#8392a7);
+  --glow:0 0 20px -3px #9fbcf078,0 0 2px #cfe0ff44,0 5px 14px -7px #4f78c0;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
-:root{--ring:color-mix(in srgb,var(--fg) 10%,transparent)}
+:root{--ring:var(--line)}
 html{background:var(--bg)}
 /* glow lives on its own fixed layer: iOS Safari repaints background-attachment:fixed whenever layout changes */
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;transform:translateZ(0);
-  background:radial-gradient(52rem 26rem at 90% -8%,color-mix(in srgb,var(--accent) 16%,transparent),transparent),radial-gradient(46rem 26rem at -12% 18%,color-mix(in srgb,#5b7cfa 12%,transparent),transparent)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;transform:translateZ(0);background:
+  linear-gradient(180deg,#00000070 0%,#00000030 16%,transparent 34%),
+  radial-gradient(70% 22% at 8% 0%,#4d7f8a0e,transparent 70%),
+  radial-gradient(120% 26% at 50% 66%,#3f6d7618,transparent 72%),
+  radial-gradient(80% 18% at 12% 74%,#2f5a4c2c,transparent 72%),
+  radial-gradient(70% 16% at 96% 60%,#4a7c8a20,transparent 72%),
+  var(--bg)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.1;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* twinkling sparkles (same 4-point star as the brand mark) */
+#sparks{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.sp{position:absolute;opacity:0;will-change:transform,opacity;animation:twinkle var(--d) ease-in-out var(--l) infinite}
+.sp::before{content:"";position:absolute;inset:-130%;border-radius:50%;background:radial-gradient(circle,#cfe0ff40,transparent 65%)}
+.sp svg{position:relative;display:block;width:100%;height:100%;fill:#e8f0fb;stroke:none}
+@keyframes twinkle{0%{opacity:0;transform:scale(.3)}45%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(.3)}}
+@media (prefers-reduced-motion:reduce){#sparks{display:none}}
 body{margin:0;overflow-x:clip;color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--accent-ink)}
 .wrap{max-width:76rem;margin:0 auto;padding:2rem max(1.1rem,env(safe-area-inset-right)) calc(1.2rem + env(safe-area-inset-bottom)) max(1.1rem,env(safe-area-inset-left))}
-header h1{font-size:2.3rem;line-height:1.15;font-weight:700;margin:0 0 .5rem;letter-spacing:-.025em}
+header h1{font-size:2.6rem;line-height:1.05;font-weight:800;margin:0 0 .5rem;letter-spacing:-.03em;background:linear-gradient(180deg,#ffffff 0%,#e9eff8 28%,#aebbd0 50%,#76859b 60%,#b9c9e2 78%,#eef3fa 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 #ffffff33) drop-shadow(0 6px 14px #7f9fd44d)}
 header p{margin:0;color:var(--dim);max-width:46rem}
-.how{margin:1.2rem 0 0;padding:.9rem 1rem;background:color-mix(in srgb,var(--card) 70%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:0;border-radius:10px;
-  color:var(--dim);font-size:.9rem;box-shadow:0 0 0 1px var(--ring),var(--shadow)}
+.sdiv{display:flex;align-items:center;width:100%;height:16px;margin:1rem 0 0;opacity:.9}
+.sdiv svg{flex:none;width:120px;height:16px;stroke:none;fill:#e6eef9}
+.sdiv .ln{flex:1;height:1px}
+.sdiv .l{background:linear-gradient(90deg,transparent,#dfe8f5)}
+.sdiv .r{background:linear-gradient(270deg,transparent,#dfe8f5)}
+.how{margin:1rem 0 0;padding:.75rem .9rem;background:var(--card);border:0;border-radius:14px;
+  color:var(--dim);font-size:.9rem;box-shadow:inset 0 0 0 1px var(--line)}
 .how b{color:var(--fg)}
 .tools{position:sticky;top:0;z-index:5;padding:1rem 0 1.1rem;margin-top:.6rem;display:flex;flex-direction:column;gap:.6rem}
 /* full-width frosted backdrop with feathered edges, so there is no visible box */
@@ -50,8 +59,8 @@ header p{margin:0;color:var(--dim);max-width:46rem}
   background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
   -webkit-mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 14%,#000 70%,transparent)}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-input[type=search]{width:100%;padding:.65rem 2.3rem .65rem 2.4rem;border-radius:9px;border:1px solid var(--line);
-  background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--fg);font:inherit}
+input[type=search]{width:100%;padding:.7rem 2.3rem .7rem 2.4rem;border-radius:14px;border:0;box-shadow:inset 0 0 0 1px var(--line);
+  background:var(--card);color:var(--fg);font:inherit}
 input[type=search]:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 select{padding:.6rem .7rem;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit}
 .chip{display:inline-flex;align-items:center;gap:.35rem;padding:.32rem .75rem;border-radius:999px;border:1px solid var(--line);
@@ -59,18 +68,18 @@ select{padding:.6rem .7rem;border-radius:9px;border:1px solid var(--line);backgr
 .chip[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-ink)}
 .chip .n{color:var(--faint);font-variant-numeric:tabular-nums}
 .label{color:var(--faint);font-size:.8rem;margin-right:.2rem}
-.count{color:var(--dim);font-size:.88rem}
+.count{color:var(--dim);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase}
 .toprow{flex-wrap:nowrap;align-items:stretch}
 .search{position:relative;flex:1;min-width:0}
-.sortbtn{position:relative;flex:none;width:3rem;display:grid;place-items:center;cursor:pointer;border-radius:9px;border:1px solid var(--line);color:var(--fg);
-  background:color-mix(in srgb,var(--card) 70%,transparent);
+.sortbtn{position:relative;flex:none;width:3rem;display:grid;place-items:center;cursor:pointer;border-radius:14px;border:0;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);
+  background:var(--card);
   transition:transform 150ms var(--ease-out),border-color 150ms var(--ease-out)}
 .sortbtn:active{transform:scale(.97)}
 .sortbtn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .sortbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .sortbtn select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;border:0;padding:0;outline:none}
 .sortbtn{font:inherit;padding:0;-webkit-tap-highlight-color:transparent}
-.sortbtn[aria-expanded=true]{border-color:var(--accent);color:var(--accent-ink)}
+.sortbtn[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink)}
 .fbadge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--accent);color:var(--on-accent);font-size:.7rem;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
 .fbadge[hidden]{display:none}
 .toprow{position:relative}
@@ -104,30 +113,34 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .linkbtn{background:none;border:0;padding:0;color:var(--accent-ink);font:inherit;font-size:.88rem;cursor:pointer;animation:fade-in 180ms var(--ease-out) both}
 .linkbtn[hidden]{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:.9rem;margin-top:1rem}
-.card{background:color-mix(in srgb,var(--card) 74%,transparent);border:0;border-radius:12px;padding:calc(1rem + 1px);display:flex;flex-direction:column;
-  gap:.6rem;box-shadow:0 0 0 1px var(--ring),inset 0 1px 0 rgba(255,255,255,.07),var(--shadow);min-width:0}
+.card{background:var(--card);border:0;border-radius:18px;padding:1rem;display:flex;flex-direction:column;
+  gap:.6rem;box-shadow:inset 0 0 0 1px var(--line),0 8px 18px -12px #000;min-width:0}
 .card{position:relative}
 .top{display:flex;gap:.8rem;align-items:center;min-width:0}
-.card:not(.compact) .icon{width:4.75rem;height:4.75rem;border-radius:16px}
+.card:not(.compact) .ico{width:4.75rem;height:4.75rem;border-radius:16px}
 .card:not(.compact) .icon.ph{font-size:1.7rem}
 .top .badges{margin-top:.4rem}
 /* recommended cards: the card outline is an SVG (drawn in JS, see drawShape) with a rounded bite cut around a ⟡ badge.
    The numbers here must match PIN in the script. */
-.card.has-pin{--pin-r:10px;--pin-in:14px;isolation:isolate;background:none;box-shadow:none}
-.card .shape{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;pointer-events:none}
-.card .shape path{fill:color-mix(in srgb,var(--card) 74%,transparent);stroke:var(--ring);stroke-width:1;transition:stroke var(--t-in) var(--ease-out)}
+.card.has-pin{--pin-r:13px;--pin-in:17px;isolation:isolate;background:none;box-shadow:none}
+.card .shape{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;pointer-events:none;filter:drop-shadow(0 0 9px #7f9fd44d) drop-shadow(0 10px 12px #000a)}
+.card .shape path{fill:var(--card);stroke:url(#recRim);stroke-width:1;transition:stroke var(--t-in) var(--ease-out)}
 .pinstar{position:absolute;z-index:1;top:calc(var(--pin-in) - var(--pin-r));right:calc(var(--pin-in) - var(--pin-r));
   width:calc(var(--pin-r) * 2);height:calc(var(--pin-r) * 2);border-radius:50%;display:grid;place-items:center;
-  background:var(--accent);color:var(--on-accent)}
+  color:#0d1015;background:radial-gradient(circle at 32% 26%,#fff 0 12%,var(--k2) 30%,var(--k3) 58%,var(--k4) 78%,var(--k5) 100%);box-shadow:0 2px 8px #000a,inset 0 -2px 3px #0006}
 .pinstar svg{width:13px;height:13px}
 .card.has-pin .name{padding-right:1.8rem}
-.icon{width:48px;height:48px;border-radius:11px;flex:none;object-fit:cover;background:var(--chip);border:1px solid var(--line)}
-.icon.ph{display:grid;place-items:center;font-weight:700;color:var(--dim)}
-.name{font-weight:700;font-size:1.18rem;letter-spacing:-.01em;line-height:1.25;margin:0 0 .35rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* icon tile: thin silver rim + a faint diagonal reflection, drawn above the image (the image itself is untouched) */
+.ico{position:relative;width:48px;height:48px;border-radius:13px;flex:none;box-shadow:0 4px 12px -6px #000a}
+.ico::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:1;pointer-events:none;background:linear-gradient(125deg,transparent 14%,#ffffff2e 24%,#ffffff12 32%,transparent 33%,transparent 38%,#ffffff1a 42%,transparent 46%)}
+.ico::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 1px #d6e0f066,inset 0 1px 0 #ffffffaa}
+.icon{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover;background:var(--chip)}
+.icon.ph{display:grid;place-items:center;font-weight:800;color:#0d1015;background:var(--satin);text-shadow:0 1px 0 #fff7}
+.name{font-weight:700;font-size:1.15rem;letter-spacing:-.01em;line-height:1.25;margin:0 0 .35rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{display:flex;flex-wrap:wrap;gap:.3rem}
 .badges{display:flex;flex-wrap:wrap;gap:.3rem}
-.badge{font-size:.74rem;padding:.08rem .5rem;border-radius:5px;background:var(--chip);color:var(--dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.badge.cat{background:var(--accent-bg);color:var(--accent-ink)}
+.badge{font-size:.64rem;letter-spacing:.07em;text-transform:uppercase;padding:.14rem .55rem;border-radius:999px;background:var(--chip);color:var(--dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-shadow:inset 0 1px 2px #0007,0 1px 0 #ffffff10}
+.badge.cat{background:var(--accent-bg);color:var(--ink)}
 .changelog{overflow-wrap:anywhere;color:var(--dim);font-size:.84rem;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .card.open .changelog{display:block}
 .more{background:none;border:none;color:var(--accent-ink);font:inherit;font-size:.82rem;padding:0;cursor:pointer;align-self:flex-start}
@@ -140,8 +153,8 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appeara
 .actions.two .btn.mini{width:2.6rem}
 .btn{padding:.42rem .75rem;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);
   font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none}
-.btn.primary{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 78%,#fff),var(--accent));border-color:transparent;color:var(--on-accent);font-weight:600}
-.btn.done,.btn.primary.done{background:var(--ok);border-color:transparent;color:#fff}
+.btn.primary{background:var(--btn);border-color:transparent;color:#0d1015;font-weight:700;text-shadow:0 1px 0 #ffffff90;box-shadow:inset 0 1px 0 #fffd,inset 0 -1px 0 #0002,var(--glow)}
+.btn.done,.btn.primary.done{background:var(--ok);border-color:transparent;color:#06281a;text-shadow:none}
 .state{margin-top:2rem;padding:2rem 1rem;text-align:center;color:var(--dim);background:var(--card);border:1px dashed var(--line);border-radius:12px}
 .card.sk{pointer-events:none;min-height:12.5rem;-webkit-backdrop-filter:none;backdrop-filter:none}
 .sk i{display:block;border-radius:8px;background:linear-gradient(90deg,var(--chip) 25%,color-mix(in srgb,var(--chip) 55%,var(--card)) 50%,var(--chip) 75%);
@@ -163,15 +176,15 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 @media (prefers-reduced-motion:reduce){.visits img{transition:none}}
 /* ── card hover (pointer devices only) ── */
 @media (hover:hover){
-  .btn:hover,.sortbtn:hover{border-color:var(--accent)}
-  .theme-toggle:hover{color:var(--fg);background:color-mix(in srgb,var(--card) 60%,transparent)}
-  .btn.mini:hover{background:color-mix(in srgb,var(--accent) 24%,color-mix(in srgb,var(--card) 60%,transparent))}
+  .btn:not(.primary):hover{border-color:var(--accent)}
+  .sortbtn:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+  .btn.mini:hover{background:#ffffff1a}
   .linkbtn:hover{text-decoration:underline}
   .card{transition:transform var(--t-in) var(--ease-out),box-shadow var(--t-in) var(--ease-out)}
   .card.has-pin:not(.sk):hover{box-shadow:none}
-  .card.has-pin:not(.sk):hover .shape path{stroke:color-mix(in srgb,var(--accent) 50%,transparent)}
+  .card.has-pin:not(.sk):hover .shape path{stroke:#cfe0ff99}
   .card:not(.sk):hover{transform:translateY(-2px);
-    box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 50%,transparent),inset 0 1px 0 rgba(255,255,255,.07),0 10px 28px color-mix(in srgb,var(--accent) 14%,transparent)}
+    box-shadow:inset 0 0 0 1px #cfe0ff55,0 10px 28px -10px #7f9fd44d}
 }
 /* ── back to top ── */
 .totop{position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:max(1.4rem,env(safe-area-inset-bottom));z-index:15;width:2.9rem;height:2.9rem;
@@ -188,47 +201,33 @@ footer{margin-top:1.6rem;color:var(--faint);font-size:.82rem;text-align:center}
 /* recommended carousel */
 .rec{margin-top:1.4rem}
 .rec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem}
-.rec-head h2{margin:0;color:var(--accent-ink);font-size:1.02rem;font-weight:650;display:flex;align-items:center;gap:.5rem}
-.rec-head h2{color:var(--accent-ink)}
-.rec-head h2 svg{width:17px;height:17px}
+.rec-head h2{margin:0;color:#cfdaeb;font-size:.74rem;font-weight:700;letter-spacing:.22em;text-transform:uppercase;display:flex;align-items:center;gap:.5rem}
+.rec-head h2 svg{width:16px;height:16px;filter:drop-shadow(0 0 6px #9fb8e8aa)}
 .s4{fill:currentColor;stroke:none}
 .rec-toggle{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--dim);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--t-in) var(--ease-out),background-color var(--t-in) var(--ease-out)}
 .rec-toggle:active{transform:scale(.92)}
 .rec-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg);transition:transform var(--t-in) var(--ease-out)}
 .rec.collapsed .rec-toggle svg{transform:none}
 .rec-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--t-in) var(--ease-out),opacity var(--t-in) var(--ease-out)}
-.rec-body>div{overflow:hidden;min-height:0}
+.rec-body>div{overflow:hidden;min-height:0;margin:0 -1rem;padding:0 1rem}
+.rec-track .card .shape{filter:drop-shadow(0 0 6px #7f9fd440) drop-shadow(0 6px 8px #000a)}
 .rec.collapsed .rec-body{grid-template-rows:0fr;opacity:0}
-.rec-track{display:flex;gap:.7rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:.2rem 0 .3rem}
+.rec-track{display:flex;gap:.7rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:.9rem 1rem 1.3rem;margin:-.7rem -1rem -1rem;scroll-padding-inline:1rem}
 .rec-track::-webkit-scrollbar{display:none}
 .rec-track .card{flex:0 0 min(18rem,84%);scroll-snap-align:start;min-width:0}
 .dots{display:flex;justify-content:center;gap:6px;margin-top:.6rem}
 .dots i{width:6px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--fg) 25%,transparent);transition:width var(--t-in) var(--ease-out),background-color var(--t-in) var(--ease-out)}
-.dots i.on{width:20px;background:var(--accent)}
+.dots i.on{width:20px;background:#cfdaeb}
 @media (hover:hover){.rec-toggle:hover{background:var(--chip)}}
 .badge.new{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);font-weight:600}
 .badge.upd{background:var(--upd-bg);color:var(--upd);font-weight:600}
-/* ── theme toggle ── */
 header{position:relative}
-header h1{padding-right:3.2rem}
-.theme-toggle{position:absolute;top:0;right:0;width:2.5rem;height:2.5rem;display:grid;place-items:center;padding:0;cursor:pointer;
-  border-radius:999px;border:1px solid transparent;color:var(--dim);
-  background:color-mix(in srgb,var(--card) 28%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-  transition:transform 150ms var(--ease-out),color 150ms var(--ease-out),background-color 150ms var(--ease-out)}
-.theme-toggle:active{transform:scale(.97)}
-.theme-toggle svg{grid-area:1/1;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
-  transition:opacity var(--t-in) var(--ease-out),transform var(--t-in) var(--ease-out),filter var(--t-in) var(--ease-out)}
-.theme-toggle .moon,:root[data-theme=dark] .theme-toggle .sun{opacity:0;transform:scale(.6);filter:blur(4px)}
-:root[data-theme=dark] .theme-toggle .moon{opacity:1;transform:none;filter:none}
-:root:not([data-theme=dark]) .theme-toggle .sun{opacity:1;transform:none;filter:none}
-html.theming *{transition:background-color 220ms var(--ease-out),color 220ms var(--ease-out),border-color 220ms var(--ease-out)!important}
 /* ── split button ── */
-.btn.copy{flex:1;min-width:0;border-radius:10px 0 0 10px;padding:.6rem .9rem;font-size:.92rem}
-.btn.mini{flex:none;width:3.1rem;display:grid;place-items:center;padding:0;border-radius:0 10px 10px 0;border-left:0;
-  background:color-mix(in srgb,var(--accent) 14%,color-mix(in srgb,var(--card) 60%,transparent));color:var(--accent-ink);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.btn.copy{flex:1;min-width:0;border-radius:12px 0 0 12px;padding:.7rem .9rem;font-size:.93rem}
+.btn.mini{flex:none;width:3.1rem;display:grid;place-items:center;padding:0;border-radius:0 12px 12px 0;border-left:0;
+  background:#ffffff0a;color:var(--ink)}
 .btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.btn.copy.solo{border-radius:10px}
+.btn.copy.solo{border-radius:12px}
 .btn.copy .l{display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
 /* ── toast ── */
 .toast{position:fixed;left:50%;bottom:max(1.4rem,env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;gap:.6rem;
@@ -282,17 +281,17 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 .btn.copy.done{animation:pulse 450ms var(--ease-out)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
 /* burst particles: colors derive from theme tokens, so theme changes carry over */
-:root{--burst-1:var(--accent);--burst-2:var(--ok);--burst-3:var(--upd);--burst-4:color-mix(in srgb,var(--accent) 55%,#fff);--burst-5:color-mix(in srgb,var(--ok) 55%,#fff);--burst-6:color-mix(in srgb,var(--upd) 55%,#fff)}
+:root{--burst-1:#f0f4fa;--burst-2:#a9c4ee;--burst-3:#cfe0ff;--burst-4:#8fa1b8;--burst-5:#e6eef9;--burst-6:#7f9fd4}
 .fx{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:30}
 .fx i{position:absolute;left:0;top:0;border-radius:50%;margin:-3px 0 0 -3px;width:6px;height:6px;will-change:transform,opacity}
-.fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid var(--ok);will-change:transform,opacity}
+.fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #cfe0ff;will-change:transform,opacity}
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 @media (prefers-reduced-motion:reduce){
   .fpanel,.fpanel.open{transition:none}
   .rec-body,.rec-toggle,.rec-toggle svg,.dots i{transition:none}
   .sk i{animation:none}
   .grid.enter .card,.state,.btn.copy.done{animation:none}
-  .btn,.chip,.more,.btn.copy .l,.toast,.toast.show,.theme-toggle,.theme-toggle svg,.card,.totop,.totop.show,.s-clear{transition:none}
+  .btn,.chip,.more,.btn.copy .l,.toast,.toast.show,.card,.totop,.totop.show,.s-clear{transition:none}
   .linkbtn{animation:none}
   .iconbtn,.iconbtn:active{transition:none}
   .iconbtn.spin svg{animation:none;opacity:.45}
@@ -305,15 +304,14 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 </style>
 </head>
 <body>
+<div id="sparks" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="recRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".48"/><stop offset=".3" stop-color="#fff" stop-opacity=".07"/><stop offset=".7" stop-color="#8da3bf" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity=".32"/></linearGradient></defs></svg>
 <div class="wrap">
 <header>
-  <button type="button" class="theme-toggle" id="theme" aria-label="Switch theme" title="Switch theme">
-    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
-  </button>
   <h1>Modules</h1>
   <p>Modules for Shirox, Sora, Luna and compatible apps:
   anime, movies, shows, manga and live. The list is read straight from GitHub, so it is always up to date.</p>
+  <div class="sdiv" aria-hidden="true"><i class="ln l"></i><svg viewBox="0 0 120 16"><path d="M0 8 L34 7.4 L38 3 L42 7.2 L52 7 L60 .5 L68 7 L78 7.2 L82 3 L86 7.4 L120 8 L86 8.6 L82 13 L78 8.8 L68 9 L60 15.5 L52 9 L42 8.8 L38 13 L34 8.6 Z"/></svg><i class="ln r"></i></div>
   <div class="how"><b>Add a module:</b> tap <b>Add to Shirox</b> and confirm in the app. The copy button gives you the link for other apps.</div>
 </header>
 
@@ -386,9 +384,9 @@ const REPOS = [
 /* Recommended modules: pinned to the top (in this order) with a "Recommended" badge.
    List each one by its display name (the sourceName in its manifest) or its manifest path. Leave empty for none. */
 const PINNED = [
+  "Re:ANIME",
   "Anikoto",
   "Animepahe",
-  "Re:ANIME",
   "PenguPlay/PenguPlay.json",
   "WeebCentral",
   "MangaDot/mangadot.json",
@@ -652,15 +650,6 @@ const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5
 const ICON_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>';
 const APP_SCHEME = "shirox://module?url=";
-$("#theme").addEventListener("click", () => {
-  const root = document.documentElement;
-  const next = root.dataset.theme === "dark" ? "light" : "dark";
-  root.classList.add("theming");
-  root.dataset.theme = next;
-  try { localStorage.setItem("modules-theme", next); } catch (e) { /* ignore */ }
-  setTimeout(() => root.classList.remove("theming"), 300);
-});
-
 /* "New" / "Updated" badges: compared with what this browser saw on earlier visits, shown for 7 days.
    The very first visit only records a baseline, so nothing is flagged. */
 const SEEN_KEY = "modules-seen-v1", BADGE_DAYS = 7;
@@ -731,8 +720,7 @@ function expandChangelog(p, c, open) {
   }
 }
 
-const PR = new Intl.PluralRules("en");
-const modLabel = n => n + (PR.select(n) === "one" ? " module" : " modules");
+const pad2 = n => String(n).padStart(2, "0");
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -743,10 +731,7 @@ function el(tag, cls, text) {
 
 function placeholder(name) {
   const n = (name || "?").trim();
-  let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360; // stable colour per module name
   const d = el("div", "icon ph", (Array.from(n)[0] || "?").toUpperCase()); // Array.from keeps emoji whole
-  d.style.background = `linear-gradient(135deg,hsl(${h} 72% 60%),hsl(${(h + 42) % 360} 70% 46%))`;
-  d.style.color = "#fff"; d.style.borderColor = "transparent";
   d.setAttribute("aria-hidden", "true");
   return d;
 }
@@ -807,7 +792,7 @@ function copyOnly(label, toastText, url) {
 }
 /* Card outline with a rounded bite around the ⟡ badge (top-right). Sizes in px; keep PIN in step with the CSS vars. */
 const SVGNS = "http://www.w3.org/2000/svg";
-const PIN = { inset: 14, cut: 16, fillet: 5 };
+const PIN = { inset: 17, cut: 19, fillet: 5 };
 function drawShape(c) {
   const path = c.querySelector(":scope > .shape path"); if (!path) return;
   const rc = parseFloat(getComputedStyle(c).borderTopLeftRadius) || 12, f = PIN.fillet, R = PIN.cut;
@@ -825,11 +810,13 @@ const shapeRO = new ResizeObserver(es => es.forEach(e => drawShape(e.target)));
 function card(m, compact = false) {
   const c = el("article", "card" + (compact ? " compact" : ""));
   const top = el("div", "top");
+  const ico = el("span", "ico");
   if (m.icon) {
     const img = el("img", "icon"); img.src = m.icon; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
     img.addEventListener("error", () => img.replaceWith(placeholder(m.name)), { once: true });
-    top.append(img);
-  } else top.append(placeholder(m.name));
+    ico.append(img);
+  } else ico.append(placeholder(m.name));
+  top.append(ico);
   const t = el("div"); t.style.minWidth = "0";
   t.append(el("h2", "name", m.name));
   const meta = el("div", "meta");
@@ -936,7 +923,7 @@ function render(animate = true) {
   }));
   grid.setAttribute("aria-busy", "false");
   const total = groupModules(state.modules).length;
-  setCount(list.length === total ? modLabel(total) : list.length + " of " + modLabel(total));
+  setCount(list.length === total ? pad2(total) + " \u2014 " + (total === 1 ? "Module" : "Modules") : pad2(list.length) + " of " + pad2(total) + " \u2014 Modules");
   renderRec();
   syncControls();
   const empty = $("#state");
@@ -1031,6 +1018,23 @@ const SORTS = [["name", "Name (A–Z)"], ["lang", "Language"], ["version", "Newe
   btn.addEventListener("click", () => setOpen(!panel.classList.contains("open")));
   document.addEventListener("pointerdown", e => { if (panel.classList.contains("open") && !panel.contains(e.target) && !btn.contains(e.target)) setOpen(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && panel.classList.contains("open")) { setOpen(false); btn.focus(); } });
+})();
+/* twinkling background sparkles: each keeps one fixed speed, only its position changes between twinkles */
+(function () {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = $("#sparks"), N = 4, R = (a, b) => a + Math.random() * (b - a);
+  const STAR = '<svg viewBox="0 0 100 100"><path d="M50 10Q55 45 90 50Q55 55 50 90Q45 55 10 50Q45 45 50 10Z"/></svg>';
+  function place(e) {
+    const z = Math.random() < .18 ? R(7, 8) : R(4.5, 6.5);
+    e.style.left = R(2, 96) + "%"; e.style.top = R(2, 96) + "%";
+    e.style.width = e.style.height = z + "px";
+  }
+  for (let i = 0; i < N; i++) {
+    const e = document.createElement("div"); e.className = "sp"; e.innerHTML = STAR;
+    place(e); e.style.setProperty("--d", R(1.8, 3.4) + "s"); e.style.setProperty("--l", (-R(0, 3)) + "s");
+    e.addEventListener("animationiteration", () => place(e));
+    box.appendChild(e);
+  }
 })();
 load();
 </script>
