@@ -193,13 +193,16 @@ function grab(html, name) {
   return m ? m[1] : null;
 }
 function parseSubs(html) {
-  // Each track gets FLIX_HEADERS: lostdreamland.cc / fernbucket.cc hotlink-gate subtitle files
-  // behind a flixcloud Referer/Origin. Without them the host returns {"error":"Item not found"},
-  // which Shirox's subtitle loader reports as `unknownFormat`. These are the same headers the
-  // stream object sends for the (also hotlink-gated) video/audio segments.
+  // Each track gets FLIX_HEADERS: the sub CDNs hotlink-gate files behind a flixcloud Referer/Origin
+  // (a bare request returns {"error":"Item not found"} / HTTP 404, which the loader reports as
+  // `unknownFormat`). These are the same headers the stream object sends for the (also gated)
+  // video/audio segments — Shirox must forward them on the subtitle fetch for this to work.
+  // Also rewrite lostdreamland.cc -> fernbucket.cc: lostdreamland is a dead mirror that 404s;
+  // fernbucket serves the identical paths and is the live host the site itself pulls subs from.
   const out = [], re = /url:"([^"]+)"\s*,\s*language:"([^"]+)"\s*,\s*format:"([^"]+)"/g; let m;
   while ((m = re.exec(html))) {
-    out.push({ url: m[1].replace(/\\\//g, '/'), label: m[2], headers: FLIX_HEADERS });
+    const url = m[1].replace(/\\\//g, '/').replace(/^https?:\/\/lostdreamland\.cc/i, 'https://fernbucket.cc');
+    out.push({ url: url, label: m[2], headers: FLIX_HEADERS });
   }
   return out;
 }
