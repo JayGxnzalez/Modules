@@ -1,3 +1,8 @@
+// AllManga (DUB) Module
+// AllAnime DUB-only translation flow. Synced with the allmanga v1.16.1 fixes:
+// build 194 keygen (yearly epoch, k7 episode lane), live persisted EPISODE_QUERY
+// hash, Popular + relevance search, timerless rate-limit handling, success-only
+// stream cache, dead-source filtering, and multi-track subtitle collection.
 const BASE_URL = 'https://allmanga.to';
 const API_URLS = [
     'https://api.mkissa.net/api',
@@ -11,48 +16,62 @@ const KEYGEN_URLS = [
     'https://raw.githubusercontent.com/sdaqo/anipy-cli/key-gen/scripts/keygen/keygen.json'
 ];
 
-const EPISODE_QUERY = 'query($showId: String!$translationType: VaildTranslationTypeEnumType!$episodeString: String!) {episode(showId: $showId translationType: $translationType episodeString: $episodeString) {episodeString uploadDate sourceUrls thumbnail notes show{_id name englishName nativeName slugTime thumbnail tbObj {u sm md ts} lastEpisodeInfo lastEpisodeDate type season score airedStart availableEpisodes episodeDuration episodeCount lastUpdateEnd characterCount description broadcastInterval banner characters availableEpisodesDetail nameOnlyString characters isAdult relatedShows relatedMangas altNames disqusIds}pageStatus{_id notes pageId showId views likesCount commentCount dislikesCount boostsCount reviewCount userScoreCount userScoreTotalValue userScoreAverValue viewers{firstViewers{viewCount lastWatchedDate user{_id username displayName createdAt picture reputation roleLevel followerCount followingCount hideMe brief}}recViewers{viewCount lastWatchedDate user{_id username displayName createdAt picture reputation roleLevel followerCount followingCount hideMe brief}}}}episodeInfo{notes thumbnails tbObj {u sm md ts} vidInforssub uploadDates vidInforsdub vidInforsraw description}versionFix}}';
+// Live AllAnime episode query is a persisted GraphQL document; its SHA-256 is
+// the persistedQuery hash the API expects. Keep this text byte-for-byte in
+// sync with the site (verified 2026-12-05: hash 670bbf38...). A stale string
+// here is what makes the episode API answer NEED_CAPTCHA.
+const EPISODE_QUERY = "\nquery(\n$showId: String!\n$translationType: VaildTranslationTypeEnumType!\n$episodeString: String!\n) {\nepisode(\nshowId: $showId\ntranslationType: $translationType\nepisodeString: $episodeString\n) {\nepisodeString\nuploadDate\nsourceUrls\nthumbnail\nnotes\nshow{\n\n\n_id\nname\nenglishName\nnativeName\nslugTime\n\nthumbnail\n\ntbObj {\n  u\n  sm\n  md\n  ts\n}\n\nlastEpisodeInfo\nlastEpisodeDate\ntype\nseason\nscore\nairedStart\navailableEpisodes\nepisodeDuration\nepisodeCount\n# lastUpdateStart\nlastUpdateEnd\ncharacterCount\nplaylistCount\ntierListCount\nworldMapCount\ncaseFileCount\nisAdult\nadultAssetsHidden\n\nsiteRanks {\n  entries {\n    key\n    label\n    position\n    delta\n    sortOrder\n    score\n    windowDays\n  }\n  weekly { score windowDays }\n  monthly { score windowDays }\n  overall { score windowDays }\n  bookmarked { score windowDays }\n  bookmarkedOverall { score windowDays }\n  boostedMonthly { score windowDays }\n  boosted { score windowDays }\n}\n\n\ndescription\nbroadcastInterval\nbanner\ncharacters\navailableEpisodesDetail\nnameOnlyString\ncharacters\nisAdult\nrelatedShows\nrelatedMangas\naltNames\ndisqusIds\n}\npageStatus{\n_id\nnotes\npageId\nshowId\n\n# ranks:[Object]\nviews\nlikesCount\ncommentCount\ndislikesCount\nboostsCount\nreviewCount\nuserScoreCount\nuserScoreTotalValue\nuserScoreAverValue\nviewers{\nfirstViewers{\nviewCount\nlastWatchedDate\nuser{\n\n  \n  \n  _id\n  username\n  displayName\n  createdAt\n  picture\n  reputation\n  roleLevel\n\n  \n  brief\n  followerCount\n  followingCount\n  pDec\n  equippedBadgeKey\n  equippedBadge {\n    \n  key\n  name\n  rank\n  iconPath\n  date\n  \n  badgeUi {\n    markKind\n    tone\n    shine\n    shineRate\n  }\n\n\n  }\n  personaTags\n  \n  ugcContributorStats {\n    mediaEditReviewSubmitCount\n    mediaEditApprovedCount\n    mediaEditRejectedCount\n    mediaEditAppliedCount\n    mediaEditContributionPoints\n    mediaEditModContributionPoints\n  }\n\n\n  hideMe\n\n}\n}\nrecViewers{\nviewCount\nlastWatchedDate\nuser{\n\n  \n  \n  _id\n  username\n  displayName\n  createdAt\n  picture\n  reputation\n  roleLevel\n\n  \n  brief\n  followerCount\n  followingCount\n  pDec\n  equippedBadgeKey\n  equippedBadge {\n    \n  key\n  name\n  rank\n  iconPath\n  date\n  \n  badgeUi {\n    markKind\n    tone\n    shine\n    shineRate\n  }\n\n\n  }\n  personaTags\n  \n  ugcContributorStats {\n    mediaEditReviewSubmitCount\n    mediaEditApprovedCount\n    mediaEditRejectedCount\n    mediaEditAppliedCount\n    mediaEditContributionPoints\n    mediaEditModContributionPoints\n  }\n\n\n  hideMe\n\n}\n}\n}\n\n}\nepisodeInfo{\nnotes\nthumbnails\n\ntbObj {\n  u\n  sm\n  md\n  ts\n}\n\nvidInforssub\nuploadDates\nvidInforsdub\nvidInforsraw\ndescription\n}\nversionFix\n}\n}\n";
 
 const SOURCE_PRIORITY = ['Default', 'Yt-mp4', 'S-Mp4', 'Ak', 'Uv-mp4', 'Luf-Mp4', 'Mp4'];
 
-// Known-good keygen snapshot (build 175, epoch 2960, lane k7) — captured live
-// on 2026-09-25 via mkissa.to bootstrap (k7 partB 9+ufk02f8FnAItXm62MzUviGiqFuTB16tFgly1URwr0=).
-// Key = partB XOR mask(175); mask blocks/consts extracted from the mkissa.to
-// crypto chunk BEkTyDAE.js (build 175).
-// Boot token algorithm (two-stage HMAC, build 175):
+// Known-good keygen snapshot (build 194, epoch 5, lane k7) — captured live
+// on 2026-12-02 via CDP from mkissa.to (bootstrap response partB
+// tCO14XTwhSwG93k8au4o0PSIKUCJNsDi71EcMRoce3w=, k7).
+// Key = partB XOR mask(194); mask blocks/consts extracted from the live
+// crypto chunk _fndRr3w.js (build 194, Df config decoded; boot token
+// reproduces the app's live x-aa-boot byte-for-byte; bootstrap -> 200).
+// Boot token algorithm (two-stage HMAC, build 194):
 //   f    = HMAC(mask, AA_BOOT_PREFIX + build_id)
-//   boot = hex(HMAC(f, buildId|group|host|epoch|lane))   // "|" -joined
+//   boot = hex(HMAC(f, lane/group/epoch/buildId/host))   // "/" -joined; order
+//          comes from Df.parts = ["lane","group","epoch","buildId","host"]
+// Epochs changed in build 194: yearly, floor(now/315360000000) (was 7-day).
 // Note: content lanes are routed per persisted query — chapterPages runs on
-// k9, episode on k7, music on k2. This module only calls episode, so k7.
+// k9, episode on k7, music on k2 (the app's lane router). This module
+// only calls episode, so the fallback lane is k7.
 const FALLBACK_KEYGEN = {
-    build_id: '175',
-    epoch: 2960,
+    build_id: '194',
+    epoch: 5,
     lane: 'k7',
-    key: '64642f3d5c51401e26207d3649a6753fb4264069563b547270cb98cb051bd04a',
+    key: '0b15a379d221e17ec2a93b49c8e9d424382e549138820adb938c42626fc18f7c',
     static_key: 'Xot36i3lK3:v1'
 };
 
-/* Self-bootstrap inputs (extracted from the mkissa.to crypto chunk, build 175).
+/* Self-bootstrap inputs (extracted from the mkissa.to crypto chunk, build 194).
    The client derives its own AES key without any secret server round-trip:
      embed[i]   = concat(base64decode(mask blocks))          [32 bytes]
      salt[i]    = (buildId.charCodeAt(i % len) || 0)
                   ^ ((i * AA_SALT_MUL + AA_SALT_ADD) & 255)
      linear[i]  = ((i >> 3) * AA_FRAG_MUL + (i % 8) * AA_FRAG_ADD) & 255
      mask[i]    = embed[i] ^ salt[i] ^ linear[i]
+   The chunk's Df config carries envXor:237 (hidden behind the rT() env check),
+   but PRODUCTION applies envXor=0 (verified 2026-12-02: the live x-aa-boot is
+   reproduced with the raw mask; ^237 is rejected). If a future build rejects
+   tokens, sweep envXor 0..255 before assuming the blocks changed.
      hmacKey    = HMAC-SHA256(mask, AA_BOOT_PREFIX + buildId)
-     bootTok    = hex(HMAC-SHA256(hmacKey, `${buildId}|${group}|${host}|${epoch}|${lane}`))
+     bootTok    = hex(HMAC-SHA256(hmacKey, `${lane}/${group}/${epoch}/${buildId}/${host}`))
      GET {AA_BOOTSTRAP_URL}?buildId=<id>&k=<lane>  (x-build-id / x-aa-boot headers)
      key        = first32(base64decode(partB)) XOR mask
-   Epochs are 7-day (floor(now/604800000)); during the first day of an epoch the
-   previous one is still accepted. group is "mkissa" for the public hosts, and
-   the boot message uses the FULL host (with TLD), not the stripped first segment. */
-const AA_MASK_BLOCKS = ['jfTMXeWz1KY=', 'sSiL9IX1c1k=', 'jjOcW/T0DYU=', 'vRF6mguezW8='];
-const AA_SALT_MUL = 34;
-const AA_SALT_ADD = 47;
-const AA_FRAG_MUL = 93;
-const AA_FRAG_ADD = 29;
-const AA_BOOT_PREFIX = 'X8S061oCq:';
-const AA_WEEK_MS = 604800000;
+   Epochs are YEARLY from build 194: floor(now/315360000000); during the first
+   day of an epoch the previous one is still accepted. group is "mkissa" for the
+   public hosts, and the boot message uses the FULL host (with TLD, lowercased,
+   www. stripped). */
+const AA_MASK_BLOCKS = ['NKe0NQ0FK68=', '3Lk7k/fAQC8=', '444mAPtxkZ0=', 'FQ4enDwLmf8='];
+const AA_SALT_MUL = 178;
+const AA_SALT_ADD = 186;
+const AA_FRAG_MUL = 102;
+const AA_FRAG_ADD = 196;
+const AA_BOOT_PREFIX = '5QBMvTG:';
+const AA_EPOCH_MS = 315360000000;
 const AA_DAY_MS = 86400000;
 const AA_BOOTSTRAP_URL = 'https://api.mkissa.net/client-crypto/v1/bootstrap';
 const AA_BOOT_HOST = 'mkissa.to';
@@ -65,7 +84,7 @@ const CDN_BASES = [
 
 let aaKeyCache = { keys: null, ts: 0 };
 
-if (typeof console !== 'undefined') console.log('AllManga (DUB) v1.5.1 (build 175 keygen, k7 episode lane)');
+if (typeof console !== 'undefined') console.log('AllManga (DUB) v1.4.0 (AllAnime core v1.16.1, build 194 keygen, yearly epoch, k7 episode lane, Popular+relevance search)');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
@@ -85,33 +104,97 @@ const STREAM_HEADERS = {
 
 /* MAIN FUNCTIONS */
 
+// The Sora app's JavaScriptCore exposes NO setTimeout/setInterval, so any
+// use of it crashes in-app ("Can't find variable: setTimeout"). timerSafe()
+// returns a promise that resolves after ms when timers exist, else resolves
+// immediately — keeping the module functional in BOTH environments.
+function timerSafe(ms) {
+    if (typeof setTimeout === 'function') {
+        return new Promise(function(resolve) { setTimeout(resolve, ms || 0); });
+    }
+    return Promise.resolve();
+}
+
+// Race the given promise against a fallback after timeoutMs. In-app there
+// are no timers, so the timeout branch NEVER settles — only the fetch can
+// win, and the app's own overall timeout bounds the wait.
+async function timedFallback(promise, timeoutMs, fallback) {
+    if (typeof setTimeout !== 'function') {
+        try { return await promise; } catch (e) { return fallback; }
+    }
+    return Promise.race([
+        Promise.resolve(promise).catch(function() { return fallback; }),
+        timerSafe(timeoutMs).then(function() { return fallback; })
+    ]);
+}
+
+function searchKey(text) {
+    let s = String(text || '').toLowerCase();
+    if (typeof s.normalize === 'function') {
+        s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return s.replace(/&[a-z0-9#]+;/gi, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+// The API's default order is Latest_Update, which puts movies/specials ahead
+// of the series a user typed (e.g. "naruto" -> "Road of Naruto" first). Ask
+// for Popular (keeps the query filter; Trending still ignores it) and then
+// rank exact/prefix title matches first on the client.
+function rankSearchShows(shows, query) {
+    const queryKey = searchKey(query);
+    const queryTokens = queryKey ? queryKey.split(' ') : [];
+    return shows.map(function(show, index) {
+        const title = cleanText(show.englishName || show.name || '');
+        const titleKey = searchKey(title);
+        let score = 5;
+        if (titleKey) {
+            if (titleKey === queryKey) score = 0;
+            else if (queryKey && titleKey.indexOf(queryKey) === 0) score = 1;
+            else if (queryKey && titleKey.indexOf(queryKey) !== -1) score = 2;
+            else if (queryTokens.length && queryTokens.every(function(t) { return titleKey.indexOf(t) !== -1; })) score = 3;
+            else score = 4;
+        }
+        return { show: show, title: title, keyLength: titleKey.length, score: score, index: index };
+    }).sort(function(a, b) {
+        return (a.score - b.score) || (a.keyLength - b.keyLength) || (a.index - b.index);
+    });
+}
+
 async function searchResults(keyword) {
     try {
         const query = String(keyword || '').trim();
         if (!query) return JSON.stringify([]);
 
-        const data = await gql(`{shows(search:{sortBy:Trending,query:${JSON.stringify(query)}},limit:26,page:1){edges{_id name englishName nativeName thumbnail availableEpisodes availableEpisodesDetail}}}`);
+        // sortBy:Trending makes the API ignore the query text (2026-10-11);
+        // sortBy:Popular respects it and gives a relevance-sane base order.
+        // Ask for the availability maps too so this DUB-only module can hide
+        // shows with no dubbed episodes (same authoritative field as episodes).
+        const data = await gql(`{shows(search:{query:${JSON.stringify(query)},sortBy:Popular},limit:26,page:1){edges{_id name englishName nativeName thumbnail availableEpisodes availableEpisodesDetail}}}`);
         const shows = (((data || {}).shows || {}).edges) || [];
 
-        const results = [];
-        const seen = new Set();
-        shows.forEach(show => {
-            // DUB-only module: hide shows with no dubbed episodes.
-            //
-            // availableEpisodes is only a counter and goes stale on some entries
-            // (Saga of Tanya the Evil reported dub:0 while the dub list was
-            // populated), so availableEpisodesDetail.dub is the authoritative
-            // check — same field extractEpisodes trusts. If NEITHER field comes
-            // back, fail open and keep the show rather than hiding a real result;
-            // extractEpisodes will show 0 episodes if it truly has no dub.
+        // DUB-only module: hide shows with no dubbed episodes.
+        //
+        // availableEpisodes is only a counter and goes stale on some entries
+        // (Saga of Tanya the Evil reported dub:0 while the dub list was
+        // populated), so availableEpisodesDetail.dub is the authoritative
+        // check — same field extractEpisodes trusts. If NEITHER field comes
+        // back, fail open and keep the show rather than hiding a real result;
+        // extractEpisodes will show 0 episodes if it truly has no dub.
+        const dubShows = shows.filter(function(show) {
             const detail = show.availableEpisodesDetail;
             const detailDub = (detail && detail.dub) || null;
             const countDub = (show.availableEpisodes && show.availableEpisodes.dub) || 0;
             const knowsDub = !!detail || !!show.availableEpisodes;
             const hasDub = (detailDub && detailDub.length > 0) || countDub > 0;
-            if (knowsDub && !hasDub) return;
+            return !knowsDub || hasDub;
+        });
+
+        const results = [];
+        const seen = new Set();
+        rankSearchShows(dubShows, query).forEach(function(item) {
+            const show = item.show;
+            const title = item.title;
             const href = `${BASE_URL}/anime/${show._id}`;
-            const title = cleanText(show.englishName || show.name || '');
             if (!title || !show._id || seen.has(href)) return;
             seen.add(href);
             results.push({ title, image: show.thumbnail || '', href });
@@ -186,7 +269,7 @@ async function extractEpisodes(url) {
 async function extractStreamUrl(url) {
     try {
         const parsed = parseEpisodeUrl(url);
-        if (!parsed) return JSON.stringify({ streams: [], subtitle: '', subtitles: [], allSubtitles: [] });
+        if (!parsed) return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
 
         const cacheKey = String(url);
         const cached = aaStreamCacheGet(cacheKey);
@@ -198,21 +281,19 @@ async function extractStreamUrl(url) {
         const apiEpisode = String(Math.max(1, Number(episode)));
         const keys = aaGetKeys();
 
-        // Query sub first, then dub sequentially to avoid parallel
-        // requests hitting the API rate limiter simultaneously. Add a small
-        // DUB-only module: single query, so no inter-request spacer needed.
+        // DUB-only module: single query, no inter-request spacer needed.
         const dubResult = await aaResolveTranslation(keys, showId, apiEpisode, 'dub');
         const jobs = [dubResult];
 
         const streams = [];
+        let subtitle = '';
         const allSubtitles = [];
         const seenSubUrls = {};
-        let subtitle = '';
         jobs.forEach(result => {
             if (!result || !result.streams || !result.streams.length) return;
             streams.push(...result.streams);
             if (result.allSubtitles) {
-                result.allSubtitles.forEach(function (sub) {
+                result.allSubtitles.forEach(function(sub) {
                     if (!sub || !sub.url || seenSubUrls[sub.url]) return;
                     seenSubUrls[sub.url] = true;
                     allSubtitles.push(sub);
@@ -225,19 +306,47 @@ async function extractStreamUrl(url) {
         if (streams.length === 0) {
             out = await aaLegacyStreams(showId, apiEpisode);
         } else {
-            out = JSON.stringify({ streams, subtitle, subtitles: allSubtitles, allSubtitles });
+            out = JSON.stringify(Object.assign({ streams }, aaSubtitleFields(allSubtitles, subtitle)));
         }
-        aaStreamCacheSet(cacheKey, out);
+        if (streams.length > 0) {
+            aaStreamCacheSet(cacheKey, out);
+        }
         return out;
     } catch (error) {
         console.log('Stream error: ' + error);
-        return JSON.stringify({ streams: [], subtitle: '', subtitles: [], allSubtitles: [] });
+        return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
     }
 }
 
 /* ALLANIME STREAM FLOW */
 
 let aaStreamCache = {};
+
+
+// Emit both subtitle shapes: `subtitle` (default URL), `subtitles` (Sora's
+// flat [label,url,...] pair list) and `allSubtitles` ([{url,label,kind,headers}]
+// for Shirox-family clients).
+function aaSubtitleFields(allSubtitles, subtitle) {
+    const list = Array.isArray(allSubtitles) ? allSubtitles : [];
+    const seen = {};
+    const pairs = [];
+    list.forEach(function(sub) {
+        if (!sub || !sub.url || seen[sub.url]) return;
+        seen[sub.url] = true;
+        pairs.push(sub.label || 'Subtitle', sub.url);
+    });
+    const defaultUrl = subtitle || ((list[0] && list[0].url) || '');
+    let subtitlesOut = [];
+    if (pairs.length >= 2) subtitlesOut = pairs;
+    else if (defaultUrl) subtitlesOut = defaultUrl;
+    const headers = (list[0] && list[0].headers) || {};
+    return {
+        subtitle: defaultUrl,
+        subtitles: subtitlesOut,
+        subtitleHeaders: headers,
+        allSubtitles: list
+    };
+}
 
 function aaStreamCacheGet(key) {
     const hit = aaStreamCache[key];
@@ -265,7 +374,7 @@ function aaGetKeys() {
     };
 }
 
-/* ---- live self-bootstrap (build 136 scheme) ------------------------------ */
+/* ---- live self-bootstrap (build 175 scheme) ------------------------------ */
 
 // Pure-JS HMAC-SHA256 over the module's existing aaSha256 (RFC 2104).
 function aaHmacSha256(key, msg) {
@@ -308,39 +417,60 @@ function aaBuildMask(buildId) {
     return mask;
 }
 
+async function aaBootstrapOnce(url, bootTok) {
+    const resp = await soraFetch(url, {
+        headers: {
+            'x-build-id': String(FALLBACK_KEYGEN.build_id),
+            'x-aa-boot': bootTok,
+            'Referer': 'https://' + AA_BOOT_HOST + '/',
+            'Origin': 'https://' + AA_BOOT_HOST,
+            'Accept': 'application/json, text/plain, */*',
+            'User-Agent': UA
+        }
+    });
+    if (!resp || !resp.ok) {
+        console.log('bootstrap http ' + (resp ? resp.status : 'no-response'));
+        return null;
+    }
+    const j = await resp.json();
+    if (!j || !j.partB) { console.log('bootstrap empty partB response'); return null; }
+    return j;
+}
+
 async function aaBootstrapFor(lane, epoch) {
     try {
         const mask = aaBuildMask(String(FALLBACK_KEYGEN.build_id));
         const hmacKey = aaHmacSha256(mask, aaAscii(AA_BOOT_PREFIX + FALLBACK_KEYGEN.build_id));
-        // mkissa build 175: message is buildId|group|host|epoch|lane joined by "|"
-        // (live: "175|mkissa|mkissa.to|2960|k7"). Builds 166/141 used
-        // group:lane:epoch:host:buildId with ":" — kept as the older format.
-        const msgNew = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, AA_BOOT_HOST, String(epoch), lane].join('|');
+        // mkissa build 194: message is lane/group/epoch/buildId/host joined by "/"
+        // (verified live 2026-12-02: "k7/mkissa/5/194/mkissa.to" reproduces the
+        // app's x-aa-boot byte-for-byte). Older layouts are kept as fallbacks:
+        // 181 used buildId:group:host:epoch:lane; 179 buildId|group|lane|epoch|host;
+        // 175 buildId|group|host|epoch|lane; 189 epoch|lane|group|host|buildId.
+        const msg194 = [lane, AA_BOOT_GROUP, String(epoch), FALLBACK_KEYGEN.build_id, AA_BOOT_HOST].join('/');
+        const msg189 = [String(epoch), lane, AA_BOOT_GROUP, AA_BOOT_HOST, FALLBACK_KEYGEN.build_id].join('|');
+        const msg181 = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, AA_BOOT_HOST, String(epoch), lane].join(':');
+        const msgNew = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, lane, String(epoch), AA_BOOT_HOST].join('|');
+        const msg175 = [FALLBACK_KEYGEN.build_id, AA_BOOT_GROUP, AA_BOOT_HOST, String(epoch), lane].join('|');
         const msgOld = AA_BOOT_GROUP + ':' + lane + ':' + epoch + ':' + AA_BOOT_HOST + ':' + FALLBACK_KEYGEN.build_id;
-        // Try new format first
-        let bootTok = aaHex(aaHmacSha256(hmacKey, aaAscii(msgNew)));
-        // We will try new token first; if the server rejects (403) we could retry with old, but
-        // soraFetch will just return 403 and we log it. For now use new.
-        // To support both, we could try new then old on 403, but we keep it simple and use new.
-        // If you need to debug, compare with old: aaHex(aaHmacSha256(hmacKey, aaAscii(msgOld)))
         const url = AA_BOOTSTRAP_URL + '?buildId=' + encodeURIComponent(FALLBACK_KEYGEN.build_id) +
             '&k=' + encodeURIComponent(lane);
-        const resp = await soraFetch(url, {
-            headers: {
-                'x-build-id': String(FALLBACK_KEYGEN.build_id),
-                'x-aa-boot': bootTok,
-                'Referer': 'https://' + AA_BOOT_HOST + '/',
-                'Origin': 'https://' + AA_BOOT_HOST,
-                'Accept': 'application/json, text/plain, */*',
-                'User-Agent': UA
-            }
-        });
-        if (!resp || !resp.ok) {
-            console.log('bootstrap http ' + (resp ? resp.status : 'no-response') + ' for lane ' + lane);
-            return null;
+        let j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg194))));
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg189))));
         }
-        const j = await resp.json();
-        if (!j || !j.partB) { console.log('bootstrap empty partB'); return null; }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg181))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msgNew))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msg175))));
+        }
+        if (!j) {
+            j = await aaBootstrapOnce(url, aaHex(aaHmacSha256(hmacKey, aaAscii(msgOld))));
+        }
+        if (!j) return null;
         const raw = aaUnb64(j.partB);
         if (!raw || raw.length < 32) { console.log('bootstrap short partB'); return null; }
         const key = new Uint8Array(32);
@@ -364,8 +494,9 @@ async function aaFetchRemoteKeys(lane) {
     const now = Date.now();
     if (aaKeyCache.keys && now - aaKeyCache.ts < 90000) return aaKeyCache.keys;
 
-    const curEpoch = Math.floor(now / AA_WEEK_MS);
-    const prevEpoch = (now - curEpoch * AA_WEEK_MS < AA_DAY_MS && curEpoch > 0) ? curEpoch - 1 : curEpoch;
+    // Build 194+ epochs are yearly (365-day) periods from the Unix epoch.
+    const curEpoch = Math.floor(now / AA_EPOCH_MS);
+    const prevEpoch = (now - curEpoch * AA_EPOCH_MS < AA_DAY_MS && curEpoch > 0) ? curEpoch - 1 : curEpoch;
     const useLane = lane || FALLBACK_KEYGEN.lane;
     for (const ep of [curEpoch, prevEpoch]) {
         const keys = await aaBootstrapFor(useLane, ep);
@@ -408,11 +539,12 @@ async function aaFetchRemoteKeys(lane) {
     return null;
 }
 
-function aaBuildToken(keys, qh, ts, legacyIv) {
+function aaSealToken(keys, qh, ts, legacyIv) {
     const payload = '{"v":1,"ts":' + ts + ',"epoch":' + keys.epoch + ',"buildId":"' + keys.build_id + '","qh":"' + qh + '","k":"' + keys.lane + '"}';
-    // mkissa build 175: IV = SHA256(epoch:buildId:qh:ts:lane)[0:12] (the site's ET() chunk).
-    // Build 141 used the shorter SHA256(epoch:qh:ts) (anipy style) — pass legacyIv=true
-    // to retry with that composition when the site rolls the derivation back.
+    // mkissa build 175-181: IV = SHA256(epoch:buildId:qh:ts:lane)[0:12] (verified
+    // against the app's MT() chunk 2026-09-25; scheme unchanged in build 181,
+    // re-verified 2026-10-22). Earlier builds: 141 used SHA256(epoch:qh:ts)
+    // (anipy style). Pass true for the legacy composition.
     const ivBase = legacyIv
         ? keys.epoch + ':' + qh + ':' + ts
         : keys.epoch + ':' + keys.build_id + ':' + qh + ':' + ts + ':' + keys.lane;
@@ -424,6 +556,10 @@ function aaBuildToken(keys, qh, ts, legacyIv) {
     blob.set(sealed.out, 13);
     blob.set(sealed.tag, 13 + sealed.out.length);
     return aaB64(blob);
+}
+
+function aaBuildToken(keys, qh, ts, legacyIv) {
+    return aaSealToken(keys, qh, ts, legacyIv);
 }
 
 async function aaEpisodeQuery(keys, showId, tt, episode) {
@@ -450,31 +586,34 @@ async function aaEpisodeQuery(keys, showId, tt, episode) {
         const hasTbp = !!(json.data && json.data.tobeparsed);
         const dataKeys = (json.data && typeof json.data === 'object') ? Object.keys(json.data).join(',') : 'none';
         console.log('Episode response from ' + host + ': tbp=' + hasTbp + ' err=' + (errMsg || '-').slice(0, 80) + ' data=' + dataKeys);
-        // Rate limited. Upstream waits and retries here, but that needs
-        // setTimeout, which throws on Sora/Luna's JavaScriptCore. The limit is
-        // per-host, so move straight to the next host instead.
         if (errMsg.indexOf('Too many requests') === 0) {
             rateLimited = true;
-            console.log('Episode rate limited on ' + host + ' (' + errMsg.slice(0, 40) + '); trying next host');
+            if (typeof setTimeout !== 'function') {
+                console.log('Episode rate limited on ' + host + ' (no timers in runtime); skipping immediate retry');
+                continue;
+            }
+            const m = errMsg.match(/(\d+)\s*seconds/);
+            const waitSec = m ? parseInt(m[1], 10) : 2;
+            console.log('Episode rate limited on ' + host + '; waiting ' + waitSec + 's then retrying');
+            await timerSafe(waitSec * 1000 + 500);
+            // Retry same host once
+            let retryJson = await aaSendEpisodeRequest(host, 'GET', null, variables, extensions, keys);
+            let retryErr = (retryJson && retryJson.errors && retryJson.errors[0] && retryJson.errors[0].message) || '';
+            if (retryJson && retryJson.data && retryJson.data.tobeparsed) return retryJson;
+            if (retryErr.indexOf('AA_CRYPTO') === 0) return retryJson;
+            // If retry still rate limited, try next host
+            if (retryErr.indexOf('Too many requests') === 0 || retryErr.indexOf('NEED_CAPTCHA') === 0) {
+                console.log('Retry still rate limited on ' + host + '; trying next host');
+                continue;
+            }
+            if (retryJson && retryJson.data && retryJson.data.episode) return retryJson;
             continue;
         }
-        // NEED_CAPTCHA can also mean our IV composition is one revision behind
-        // the live site. Retry this host once with the legacy epoch:qh:ts IV
-        // before giving up on it.
         if (errMsg.indexOf('NEED_CAPTCHA') === 0) {
             rateLimited = true;
-            const legacyExt = {
-                persistedQuery: { version: 1, sha256Hash: qh },
-                aaReq: aaBuildToken(keys, qh, ts, true),
-                k: keys.lane
-            };
-            const legacyJson = await aaSendEpisodeRequest(host, 'GET', null, variables, legacyExt, keys);
-            const legacyErr = (legacyJson && legacyJson.errors && legacyJson.errors[0] && legacyJson.errors[0].message) || '';
-            if (legacyJson && legacyJson.data && (legacyJson.data.tobeparsed || legacyJson.data.episode)) {
-                console.log('Episode legacy-IV succeeded on ' + host);
-                return legacyJson;
-            }
-            console.log('Episode NEED_CAPTCHA on ' + host + ' (both IVs: ' + (legacyErr || '-').slice(0, 40) + '); trying next host');
+            // Do not immediately burst a second legacy-IV request on the same
+            // host — that trips the shared per-IP rate limiter across hosts.
+            console.log('Episode NEED_CAPTCHA on ' + host + '; trying next host');
             continue;
         }
         if (errMsg.indexOf('AA_CRYPTO') === 0) {
@@ -617,74 +756,44 @@ async function aaResolveSources(parsed, tt) {
     });
 
     const orderedCdn = aaOrderByPreference(cdn, SOURCE_PRIORITY);
-    const orderedIframes = aaOrderByPreference(iframes, ['Mp4', 'Ok', 'S-Mp4', 'Luf-Mp4', 'Uv-mp4', 'Default', 'Ak', 'Yt-mp4']).slice(0, 4);
+    const orderedIframes = aaOrderByPreference(iframes, ['Ok', 'Mp4', 'Yt-mp4', 'Uni', 'Fm-Hls', 'Vn-Hls', 'Ss-Hls', 'Sl-mp4', 'S-Mp4', 'Luf-Mp4', 'Uv-mp4', 'Default', 'Ak']).slice(0, 6);
 
-    const merged = { streams: [], subtitle: '', allSubtitles: [] };
-    const seenUrls = {};
-    const seenSubs = {};
-    const addPart = function (part) {
-        if (!part || !part.streams) return;
-        part.streams.forEach(function (st) {
-            if (!st || !st.streamUrl || seenUrls[st.streamUrl]) return;
-            seenUrls[st.streamUrl] = true;
-            merged.streams.push(st);
-        });
-        if (part.allSubtitles) {
-            part.allSubtitles.forEach(function (sub) {
-                if (!sub || !sub.url || seenSubs[sub.url]) return;
-                seenSubs[sub.url] = true;
-                merged.allSubtitles.push(sub);
-            });
-        }
-        if (!merged.subtitle && part.subtitle) merged.subtitle = part.subtitle;
-    };
-    const logSources = function () {
-        try {
-            console.log('Sources: ' + merged.streams.map(function (x) {
-                return (x.title || '?') + ' -> ' + String(x.streamUrl || '').substring(0, 70);
-            }).join(' | '));
-        } catch (e) {}
-    };
-
-    // Fast path: 'Default' is the reliable clock mirror and is present on most
-    // finished shows. Returning as soon as it resolves avoids waiting on
-    // sibling mirrors like Uv-mp4/Luf-Mp4, which are frequently dead and hang.
-    // This is why no setTimeout is needed to bound them (and setTimeout throws
-    // ReferenceError on Sora/Luna's JavaScriptCore).
-    const primary = orderedCdn.filter(function (src) {
-        return (src.sourceName || '') === 'Default';
-    });
-    for (let i = 0; i < primary.length; i++) {
-        addPart(await aaFetchClockSource(primary[i], tt));
-        if (merged.streams.length) {
-            logSources();
-            return merged;
-        }
-    }
-
-    // No usable 'Default' (typical for currently-airing episodes) - fall back
-    // to every remaining clock mirror and the iframe embeds.
-    const restCdn = orderedCdn.filter(function (src) {
-        return (src.sourceName || '') !== 'Default';
-    });
-
-    const clockTask = aaRaceSuccess(restCdn.map(src => aaFetchClockSource(src, tt)));
-    const iframeTask = aaRaceSuccess(orderedIframes.map(src =>
-        resolveIframeSource(src.sourceUrl, src.sourceName, tt)
-            .then(r => ({
-                streams: (r && r.streamUrl) ? [r] : [],
-                subtitle: (r && r.subtitle) || ''
-            }))
-            .catch(error => {
-                console.log('Iframe source ' + (src.sourceName || '?') + ' error: ' + error);
-                return { streams: [], subtitle: '' };
-            })
+    // Clock endpoints can hang; collect all with timeout and prefer a result that has subtitles.
+    const clockResults = await Promise.all(orderedCdn.map(src =>
+        timedFallback(aaFetchClockSource(src, tt), 8000, { streams: [], subtitle: '' })
     ));
-
-    const settled = await Promise.all([clockTask, iframeTask]);
-    settled.forEach(addPart);
-    logSources();
-    return merged;
+    // Prefer a clock result with both streams and subtitles, else any with streams
+    let bestClock = clockResults.find(r => r.streams.length && r.subtitle) || clockResults.find(r => r.streams.length);
+    if (bestClock) {
+        // If we have a clock result with subs, return it immediately (don't wait for iframes)
+        if (bestClock.subtitle) return mediaOnly(bestClock);
+        // Otherwise keep it as candidate but also race iframes
+    }
+    const iframeResults = await Promise.all(orderedIframes.map(src =>
+        timedFallback(
+            resolveIframeSource(src.sourceUrl, src.sourceName, tt)
+                .then(r => ({ streams: (r && r.streamUrl) ? [r] : [], subtitle: (r && r.subtitle) || '' }))
+                .catch(error => {
+                    console.log('Iframe source ' + (src.sourceName || '?') + ' error: ' + error);
+                    return { streams: [], subtitle: '' };
+                }),
+            8000, { streams: [], subtitle: '' }
+        )
+    ));
+    let bestIframe = iframeResults.find(r => r.streams.length && r.subtitle) || iframeResults.find(r => r.streams.length);
+    // Return the best with subs, else the first with streams, else empty
+    // Drop non-media placeholders (e.g. dead /apiak/sk.json JSON endpoints or
+    // embed-host root URLs) so the app never receives an unplayable "stream".
+    function mediaOnly(result) {
+        if (!result) return result;
+        result.streams = (result.streams || []).filter(s => s && isValidMediaUrl(s.streamUrl));
+        return result.streams.length ? result : { streams: [], subtitle: '' };
+    }
+    if (bestClock && bestClock.streams.length && bestClock.subtitle) return mediaOnly(bestClock);
+    if (bestIframe && bestIframe.streams.length && bestIframe.subtitle) return mediaOnly(bestIframe);
+    if (bestClock && bestClock.streams.length) return mediaOnly(bestClock);
+    if (bestIframe && bestIframe.streams.length) return mediaOnly(bestIframe);
+    return { streams: [], subtitle: '' };
 }
 
 function aaOrderByPreference(items, priority) {
@@ -749,21 +858,29 @@ async function aaFetchClockSource(src, tt) {
 
         links.forEach(l => {
             if (!l || !l.link) return;
+            // The clock API sometimes returns a dead API endpoint (e.g.
+            // /apiak/sk.json?sr=...) instead of media; keep only real files.
+            if (!isValidMediaUrl(l.link)) {
+                console.log('Clock link is not media: ' + String(l.link).slice(0, 90));
+                return;
+            }
+            const res = l.resolution || (l.hls ? 'HLS' : 'MP4');
             out.streams.push({
-                title: (src.sourceName || 'Source'),
+                title: tt.toUpperCase() + ' ' + (src.sourceName || 'Source') + (res ? ' ' + res : ''),
                 streamUrl: l.link,
                 headers: {
                     'Referer': (l.headers && l.headers.Referer) || CLOCK_BASE + '/',
                     'User-Agent': UA
                 }
             });
-            // Collect every subtitle track (skipping thumbnail/preview tracks).
+            // Collect every subtitle track (skipping thumbnail/preview tracks)
+            // so Sora (subtitles) and Shirox (allSubtitles) both get the full set.
             if (l.subtitles && l.subtitles.length) {
-                l.subtitles.forEach(function (sub) {
+                l.subtitles.forEach(function(sub) {
                     if (!sub || !sub.src) return;
                     const kind = String(sub.kind || 'captions').toLowerCase();
                     if (kind === 'thumbnails') return;
-                    if (out.allSubtitles.some(function (x) { return x.url === sub.src; })) return;
+                    if (out.allSubtitles.some(function(x) { return x.url === sub.src; })) return;
                     out.allSubtitles.push({
                         url: sub.src,
                         label: sub.label || sub.lang || sub.srclang || 'Subtitle',
@@ -784,7 +901,7 @@ async function resolveIframeSource(embedUrl, sourceName, tt) {
     const direct = extractDirectMediaUrl(embedUrl);
     if (direct) {
         return {
-            title: (sourceName || 'Source'),
+            title: tt.toUpperCase() + ' ' + (sourceName || 'Source'),
             streamUrl: direct,
             headers: { 'Referer': embedUrl, 'User-Agent': UA }
         };
@@ -831,7 +948,7 @@ async function resolveOkRu(embedUrl, sourceName, tt) {
     }
     if (!url || !/^https?:\/\//i.test(url)) return null;
     return {
-        title: (sourceName || 'Ok'),
+        title: tt.toUpperCase() + ' ' + (sourceName || 'Ok'),
         streamUrl: url,
         headers: { 'Referer': embedUrl, 'User-Agent': UA }
     };
@@ -843,12 +960,16 @@ async function resolveMp4Upload(embedUrl, sourceName, tt) {
     });
     if (!resp) return null;
     const html = await resp.text();
+    if (/video removed|has left the building|This video has/i.test(html)) {
+        console.log('Mp4Upload source removed: ' + embedUrl);
+        return null;
+    }
     let m = html.match(/src\s*:\s*["'](https?:\/\/[^"']+\.mp4[^"']*)["']/i)
         || html.match(/["']?file["']?\s*[:=]\s*["'](https?:\/\/[^"']+\.mp4[^"']*)["']/i)
-        || html.match(/(https?:\/\/[^\s"'<>]+\.mp4[^\s"'<>]*)/i);
-    if (!m) return null;
+        || html.match(/(https?:\/\/[^\s"'<>]+\/[^\s"'<>]*\.mp4[^\s"'<>]*)/i);
+    if (!m || !isValidMediaUrl(m[1])) return null;
     return {
-        title: (sourceName || 'Mp4Upload'),
+        title: tt.toUpperCase() + ' ' + (sourceName || 'Mp4Upload'),
         streamUrl: m[1],
         headers: { 'Referer': embedUrl, 'Origin': 'https://www.mp4upload.com', 'User-Agent': UA }
     };
@@ -882,7 +1003,7 @@ async function resolveGenericIframe(embedUrl, sourceName, tt) {
     const mediaUrl = m[1];
     if (!isValidMediaUrl(mediaUrl)) return null;
     return {
-        title: (sourceName || 'Source'),
+        title: tt.toUpperCase() + ' ' + (sourceName || 'Source'),
         streamUrl: mediaUrl,
         headers: { 'Referer': embedUrl, 'User-Agent': UA }
     };
@@ -893,7 +1014,9 @@ function isValidMediaUrl(url) {
     if (!/^https?:\/\//i.test(url)) return false;
     if (/[\s"'<>]/.test(url)) return false;
     if (/&quot;|&amp;lt;|%22/i.test(url)) return false;
-    return /\.(m3u8|mp4)(\?|#|$)/i.test(url);
+    // Require a path segment ending in the extension. Without the slash
+    // requirement a hostname such as www.mp4upload.com matched ".mp4".
+    return /^https?:\/\/[^/]+\/[^\s"'<>]*\.(m3u8|mp4)([?#]|$)/i.test(url);
 }
 
 function extractDirectMediaUrl(url) {
@@ -906,7 +1029,7 @@ async function aaLegacyStreams(showId, episode) {
         const data = await gql(`{episodeInfos(showId:${JSON.stringify(showId)},episodeNumStart:${episode},episodeNumEnd:${episode}){episodeIdNum vidInforssub vidInforsdub vidInforsraw}}`);
         const eps = (((data || {}).episodeInfos) || []);
         const ep = eps.find(e => String(e.episodeIdNum) === String(episode)) || eps[0];
-        if (!ep) return JSON.stringify({ streams: [], subtitle: '', subtitles: [], allSubtitles: [] });
+        if (!ep) return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
 
         // The vidPath fallback (e.g. /data2/media9/.../sub/1.mp4) now returns HTML Error Page
         // (verified 2026-08-28 for One Piece and Bocchi) — do not return dead CDN URLs.
@@ -914,10 +1037,10 @@ async function aaLegacyStreams(showId, episode) {
         // If we reach here via NEED_CAPTCHA, the caller should have already returned 0 streams.
         // For now, return 0 to avoid the app's JSON/HLS parser hitting HTML.
         console.log('Legacy streams: vidPath fallback is dead (returns HTML), returning 0 to avoid JSON/HLS errors');
-        return JSON.stringify({ streams: [], subtitle: '', subtitles: [], allSubtitles: [] });
+        return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
     } catch (error) {
         console.log('Legacy stream error: ' + error);
-        return JSON.stringify({ streams: [], subtitle: '', subtitles: [], allSubtitles: [] });
+        return JSON.stringify(Object.assign({ streams: [] }, aaSubtitleFields([], '')));
     }
 }
 
@@ -1389,14 +1512,12 @@ function unpack(source) {
 }
 
 function extractShowId(url) {
-    // Accept both the new /anime/ scheme and the old /bangumi/ one so entries
-    // already saved in a user's library keep resolving.
-    const match = String(url || '').match(/\/(?:anime|bangumi)\/([^\/?#]+)/);
+    const match = String(url || '').match(/\/anime\/([^\/?#]+)/);
     return match ? match[1] : '';
 }
 
 function parseEpisodeUrl(url) {
-    const match = String(url || '').match(/\/(?:anime|bangumi)\/([^\/?#]+)\/p-([^\/?#]+)/);
+    const match = String(url || '').match(/\/anime\/([^\/?#]+)\/p-([^\/?#]+)/);
     return match ? { showId: match[1], episode: match[2] } : null;
 }
 
