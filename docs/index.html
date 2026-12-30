@@ -313,8 +313,7 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
   <h1>Modules</h1>
   <p>Modules for Shirox, Sora, Luna and compatible apps:
   anime, movies, shows, manga and live. The list is read straight from GitHub, so it is always up to date.</p>
-  <div class="how"><b>Add a module:</b> tap <b>Copy link</b>, then paste it into the app
-  (Settings → Modules → Add).</div>
+  <div class="how"><b>Add a module:</b> tap <b>Add to Shirox</b> and confirm in the app. The copy button gives you the link for other apps.</div>
 </header>
 
 <section class="rec" id="rec" aria-label="Recommended modules" hidden>
@@ -649,7 +648,9 @@ function visible() {
 const ICON_STAR = '<svg class="s4" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10Q55 45 90 50Q55 55 50 90Q45 55 10 50Q45 45 50 10Z"/></svg>';
 const ICON_LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.4"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.3-1.3"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const ICON_CODE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 5-4 14"/></svg>';
+const ICON_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>';
+const APP_SCHEME = "shirox://module?url=";
 $("#theme").addEventListener("click", () => {
   const root = document.documentElement;
   const next = root.dataset.theme === "dark" ? "light" : "dark";
@@ -767,26 +768,23 @@ function burst(btn){
   document.body.append(fx); setTimeout(()=>fx.remove(),900);
 }
 function copyPair(label, toastText, url, miniTitle) {
-  const copy = el("button", "btn primary copy");
-  copy.type = "button";
-  const l1 = el("span", "l l1"), l2 = el("span", "l l2");
-  l1.innerHTML = ICON_LINK + "<span>" + label + "</span>";
-  l2.innerHTML = ICON_CHECK + "<span>Copied</span>";
-  l2.setAttribute("aria-hidden", "true");
-  copy.append(l1, l2);
-  copy.addEventListener("click", async () => {
+  const add = el("a", "btn primary copy");
+  add.href = APP_SCHEME + url.replace(/ /g, "%20");
+  add.innerHTML = '<span class="l l1">' + ICON_PLUS + "<span>" + label + "</span></span>";
+  add.addEventListener("click", () => { toast(toastText); burst(add); });
+  const mini = el("button", "btn mini");
+  mini.type = "button";
+  mini.innerHTML = ICON_COPY;
+  mini.title = miniTitle; mini.setAttribute("aria-label", miniTitle);
+  mini.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(url); }
     catch (e) { window.prompt("Module link:", url); return; }
-    toast(toastText);
-    burst(copy);
-    copy.classList.add("done"); l1.setAttribute("aria-hidden", "true"); l2.removeAttribute("aria-hidden");
-    setTimeout(() => { copy.classList.remove("done"); l2.setAttribute("aria-hidden", "true"); l1.removeAttribute("aria-hidden"); }, 1600);
+    toast("Link copied");
+    burst(mini);
+    mini.innerHTML = ICON_CHECK;
+    setTimeout(() => { mini.innerHTML = ICON_COPY; }, 1600);
   });
-  const mini = el("a", "btn mini");
-  mini.innerHTML = ICON_CODE;
-  mini.href = url; mini.target = "_blank"; mini.rel = "noopener";
-  mini.title = miniTitle; mini.setAttribute("aria-label", miniTitle);
-  return [copy, mini];
+  return [add, mini];
 }
 /* Card outline with a rounded bite around the ⟡ badge (top-right). Sizes in px; keep PIN in step with the CSS vars. */
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -860,9 +858,9 @@ function card(m, compact = false) {
   const actions = el("div", m.group ? "actions two" : "actions");
   if (m.group) for (const v of m.variants) {
     const seg = el("div", "seg");
-    seg.append(...copyPair(m.stack || compact ? v.label : "Copy " + v.label, v.label + " link copied", v.m.manifestUrl, "Open " + v.label + " manifest"));
+    seg.append(...copyPair(m.stack || compact ? v.label : "Add " + v.label, "Opening Shirox…", v.m.manifestUrl, "Copy " + v.label + " link"));
     actions.append(seg);
-  } else actions.append(...copyPair("Copy link", "Module link copied", m.manifestUrl, "Open manifest"));
+  } else actions.append(...copyPair(compact ? "Add" : "Add to Shirox", "Opening Shirox…", m.manifestUrl, "Copy link"));
   c.append(actions);
   return c;
 }
