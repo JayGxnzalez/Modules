@@ -282,7 +282,9 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 :root{--burst-1:#f0f4fa;--burst-2:#a9c4ee;--burst-3:#cfe0ff;--burst-4:#8fa1b8;--burst-5:#e6eef9;--burst-6:#7f9fd4}
 .fx{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:30}
 .fx i{position:absolute;left:0;top:0;border-radius:50%;margin:-3px 0 0 -3px;width:6px;height:6px;will-change:transform,opacity}
-.fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #cfe0ff;will-change:transform,opacity}
+.fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #cfe0ff;box-shadow:0 0 14px #9fbcf0aa,inset 0 0 10px #9fbcf055;will-change:transform,opacity}
+.fx s{position:absolute;left:0;top:0;display:block;will-change:transform,opacity;filter:drop-shadow(0 0 5px #bcd2ff)}
+.fx s svg{display:block;width:100%;height:100%;fill:#fff}
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 @media (prefers-reduced-motion:reduce){
   .fpanel,.fpanel.open{transition:none}
@@ -397,8 +399,7 @@ const SKIP_DIRS = /^(docs|node_modules|\.github)(\/|$)/;
 
 const CATS = [
   { key: "anime", label: "Anime", test: t => /anime/.test(t) },
-  { key: "movies", label: "Movies", test: t => /movie|film/.test(t) },
-  { key: "shows", label: "Shows", test: t => /show|serie|tv(?!\w)/.test(t) && !/live/.test(t) },
+  { key: "movies", label: "Movies / Shows", test: t => /movie|film/.test(t) || (/show|serie|tv(?!\w)/.test(t) && !/live/.test(t)) },
   { key: "manga", label: "Manga", test: t => /manga|novel/.test(t) },
   { key: "live", label: "Live / TV", test: t => /live|vod|sport/.test(t) },
 ];
@@ -738,18 +739,27 @@ function burst(btn){
   if(matchMedia("(prefers-reduced-motion:reduce)").matches||!btn.animate) return;
   const fx=document.createElement("span"); fx.className="fx"; fx.setAttribute("aria-hidden","true");
   const ring=document.createElement("b"); fx.append(ring);
-  const N=12, ease="cubic-bezier(.23,1,.32,1)";
+  const N=9, ease="cubic-bezier(.23,1,.32,1)";
   ring.animate([{transform:"scale(.2)",opacity:.9},{transform:"scale(1.5)",opacity:0}],{duration:520,easing:ease,fill:"forwards"});
   for(let k=0;k<N;k++){
-    const d=document.createElement("i"), a=(k/N)*Math.PI*2+(Math.random()-.5)*.35, r=46+Math.random()*28, sz=5+Math.random()*3;
+    const d=document.createElement("i"), a=(k/N)*Math.PI*2+(Math.random()-.5)*.35, r=46+Math.random()*28, sz=4+Math.random()*3;
     d.style.background="var(--burst-"+(k%6+1)+")"; d.style.width=d.style.height=sz+"px"; d.style.margin=(-sz/2)+"px 0 0 "+(-sz/2)+"px";
     fx.append(d);
     d.animate([{transform:"translate(0,0) scale(.3)",opacity:1},{transform:"translate("+Math.cos(a)*r*.7+"px,"+Math.sin(a)*r*.7+"px) scale(1)",opacity:1,offset:.45},
       {transform:"translate("+Math.cos(a)*r+"px,"+Math.sin(a)*r+"px) scale(.2)",opacity:0}],{duration:620+Math.random()*120,easing:ease,fill:"forwards"});
   }
+  const M=7, STAR='<svg viewBox="0 0 100 100"><path d="M50 4Q56 44 96 50Q56 56 50 96Q44 56 4 50Q44 44 50 4Z"/></svg>';
+  for(let k=0;k<M;k++){
+    const s=document.createElement("s"), a=(k/M)*Math.PI*2+.25+(Math.random()-.5)*.5, r=34+Math.random()*42, z=11+Math.random()*9, dl=Math.random()*110;
+    s.style.width=s.style.height=z+"px"; s.style.margin=(-z/2)+"px 0 0 "+(-z/2)+"px"; s.innerHTML=STAR; fx.append(s);
+    s.animate([{transform:"translate(0,0) scale(.2)",opacity:0},{transform:"translate("+Math.cos(a)*r*.6+"px,"+Math.sin(a)*r*.6+"px) scale(1.15)",opacity:1,offset:.4},
+      {transform:"translate("+Math.cos(a)*r+"px,"+Math.sin(a)*r+"px) scale(.25)",opacity:0}],{duration:760,delay:dl,easing:ease,fill:"both"});
+  }
+  const glow=getComputedStyle(btn).boxShadow;
+  if(btn.classList.contains("primary")) btn.animate([{boxShadow:"inset 0 1px 0 #fffd,inset 0 -1px 0 #0002,0 0 34px 2px #bcd2ffcc,0 0 3px #fff"},{boxShadow:glow}],{duration:520,easing:ease});
   const r = btn.getBoundingClientRect();
   fx.style.left = (r.left + r.width / 2) + "px"; fx.style.top = (r.top + r.height / 2) + "px";
-  document.body.append(fx); setTimeout(()=>fx.remove(),900);
+  document.body.append(fx); setTimeout(()=>fx.remove(),1000);
 }
 function copyPair(label, toastText, url, miniTitle) {
   const add = el("a", "btn primary copy");
