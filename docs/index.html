@@ -228,6 +228,7 @@ html.theming *{transition:background-color 220ms var(--ease-out),color 220ms var
   background:color-mix(in srgb,var(--accent) 14%,color-mix(in srgb,var(--card) 60%,transparent));color:var(--accent-ink);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.copy.solo{border-radius:10px}
 .btn.copy .l{display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
 /* ── toast ── */
 .toast{position:fixed;left:50%;bottom:max(1.4rem,env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;gap:.6rem;
@@ -786,6 +787,24 @@ function copyPair(label, toastText, url, miniTitle) {
   });
   return [add, mini];
 }
+function copyOnly(label, toastText, url) {
+  const copy = el("button", "btn primary copy solo");
+  copy.type = "button";
+  const l1 = el("span", "l l1"), l2 = el("span", "l l2");
+  l1.innerHTML = ICON_LINK + "<span>" + label + "</span>";
+  l2.innerHTML = ICON_CHECK + "<span>Copied</span>";
+  l2.setAttribute("aria-hidden", "true");
+  copy.append(l1, l2);
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(url); }
+    catch (e) { window.prompt("Module link:", url); return; }
+    toast(toastText);
+    burst(copy);
+    copy.classList.add("done"); l1.setAttribute("aria-hidden", "true"); l2.removeAttribute("aria-hidden");
+    setTimeout(() => { copy.classList.remove("done"); l2.setAttribute("aria-hidden", "true"); l1.removeAttribute("aria-hidden"); }, 1600);
+  });
+  return [copy];
+}
 /* Card outline with a rounded bite around the ⟡ badge (top-right). Sizes in px; keep PIN in step with the CSS vars. */
 const SVGNS = "http://www.w3.org/2000/svg";
 const PIN = { inset: 14, cut: 16, fillet: 5 };
@@ -858,7 +877,8 @@ function card(m, compact = false) {
   const actions = el("div", m.group ? "actions two" : "actions");
   if (m.group) for (const v of m.variants) {
     const seg = el("div", "seg");
-    seg.append(...copyPair(m.stack || compact ? v.label : "Add " + v.label, "Opening Shirox…", v.m.manifestUrl, "Copy " + v.label + " link"));
+    if (v.label === "Kanzen") seg.append(...copyOnly(m.stack || compact ? v.label : "Copy " + v.label, v.label + " link copied", v.m.manifestUrl));
+    else seg.append(...copyPair(m.stack || compact ? v.label : "Add " + v.label, "Opening Shirox…", v.m.manifestUrl, "Copy " + v.label + " link"));
     actions.append(seg);
   } else actions.append(...copyPair(compact ? "Add" : "Add to Shirox", "Opening Shirox…", m.manifestUrl, "Copy link"));
   c.append(actions);
