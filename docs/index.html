@@ -400,7 +400,8 @@ const SKIP_DIRS = /^(docs|node_modules|\.github)(\/|$)/;
 const CATS = [
   { key: "anime", label: "Anime", test: t => /anime/.test(t) },
   { key: "movies", label: "Movies / Shows", test: t => /movie|film/.test(t) || (/show|serie|tv(?!\w)/.test(t) && !/live/.test(t)) },
-  { key: "manga", label: "Manga", test: t => /manga|novel/.test(t) },
+  { key: "manga", label: "Manga", test: t => /manga/.test(t) },
+  { key: "novels", label: "Novels", test: t => /novel/.test(t) },
   { key: "live", label: "Live / TV", test: t => /live|vod|sport/.test(t) },
 ];
 
@@ -757,6 +758,11 @@ function burst(btn){
   }
   const glow=getComputedStyle(btn).boxShadow;
   if(btn.classList.contains("primary")) btn.animate([{boxShadow:"inset 0 1px 0 #fffd,inset 0 -1px 0 #0002,0 0 34px 2px #bcd2ffcc,0 0 3px #fff"},{boxShadow:glow}],{duration:520,easing:ease});
+  if(btn.classList.contains("mini")){
+    const cs=getComputedStyle(btn);
+    btn.animate([{background:"#ffffff30",color:"#fff",boxShadow:"0 0 22px 1px #bcd2ffaa, inset 0 0 0 1px #cfe0ffcc"},
+      {background:cs.backgroundColor,color:cs.color,boxShadow:"0 0 0 0 #bcd2ff00, inset 0 0 0 1px #cfe0ff00"}],{duration:560,easing:ease});
+  }
   const r = btn.getBoundingClientRect();
   fx.style.left = (r.left + r.width / 2) + "px"; fx.style.top = (r.top + r.height / 2) + "px";
   document.body.append(fx); setTimeout(()=>fx.remove(),1000);
