@@ -280,7 +280,7 @@ input[type=search]::placeholder{color:var(--faint);opacity:1} /* below 16px iOS 
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
 /* burst particles: colors derive from theme tokens, so theme changes carry over */
 :root{--burst-1:#f0f4fa;--burst-2:#a9c4ee;--burst-3:#cfe0ff;--burst-4:#8fa1b8;--burst-5:#e6eef9;--burst-6:#7f9fd4}
-.fx{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:30}
+.fx{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:30}
 .fx i{position:absolute;left:0;top:0;border-radius:50%;margin:-3px 0 0 -3px;width:6px;height:6px;will-change:transform,opacity}
 .fx b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #cfe0ff;box-shadow:0 0 14px #9fbcf0aa,inset 0 0 10px #9fbcf055;will-change:transform,opacity}
 .fx s{position:absolute;left:0;top:0;display:block;will-change:transform,opacity;filter:drop-shadow(0 0 5px #bcd2ff)}
@@ -764,7 +764,7 @@ function burst(btn){
       {background:cs.backgroundColor,color:cs.color,boxShadow:"0 0 0 0 #bcd2ff00, inset 0 0 0 1px #cfe0ff00"}],{duration:560,easing:ease});
   }
   const r = btn.getBoundingClientRect();
-  fx.style.left = (r.left + r.width / 2) + "px"; fx.style.top = (r.top + r.height / 2) + "px";
+  fx.style.left = (r.left + r.width / 2 + scrollX) + "px"; fx.style.top = (r.top + r.height / 2 + scrollY) + "px"; // page coordinates: stays on the button even when pinch-zoomed
   document.body.append(fx); setTimeout(()=>fx.remove(),1000);
 }
 function copyPair(label, toastText, url, miniTitle) {
