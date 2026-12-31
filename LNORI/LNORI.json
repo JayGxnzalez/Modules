@@ -1,0 +1,13 @@
+{
+  "sourceName": "LNORI",
+  "iconURL": "https://raw.githubusercontent.com/JayGxnzalez/Modules/refs/heads/main/LNORI/Icon.png",
+  "version": "1.0.0",
+  "language": "English",
+  "scriptURL": "https://raw.githubusercontent.com/JayGxnzalez/Modules/refs/heads/main/LNORI/LNORI.js",
+  "author": {
+    "name": "Jay",
+    "iconURL": "https://avatars.githubusercontent.com/JayGxnzalez?s=400"
+  },
+  "type": "novels",
+  "supportsShirox": true
+}
